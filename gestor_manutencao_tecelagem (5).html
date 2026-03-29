@@ -1,0 +1,3302 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestor de Manutenção de Tecelagem</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600;700&family=Barlow+Condensed:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg-primary: #0d0f14;
+  --bg-secondary: #13161e;
+  --bg-card: #1a1e28;
+  --bg-card-hover: #1f2435;
+  --bg-input: #0f1219;
+  --accent-blue: #2563eb;
+  --accent-blue-hover: #3b82f6;
+  --accent-blue-light: rgba(37,99,235,0.15);
+  --accent-cyan: #06b6d4;
+  --accent-green: #10b981;
+  --accent-amber: #f59e0b;
+  --accent-red: #ef4444;
+  --accent-orange: #f97316;
+  --accent-purple: #8b5cf6;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #475569;
+  --border: rgba(255,255,255,0.07);
+  --border-active: rgba(37,99,235,0.5);
+  --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  --radius: 10px;
+  --radius-sm: 6px;
+  --font: 'Barlow', sans-serif;
+  --font-cond: 'Barlow Condensed', sans-serif;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font); background: var(--bg-primary); color: var(--text-primary); min-height: 100vh; display: flex; overflow: hidden; font-size: 14px; }
+
+/* SIDEBAR */
+.sidebar {
+  width: 240px; min-width: 240px; background: var(--bg-secondary);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  height: 100vh; position: fixed; left: 0; top: 0; z-index: 100;
+  transition: transform 0.3s ease;
+}
+.sidebar-logo {
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.logo-mark {
+  display: flex; align-items: center; gap: 10px;
+  font-family: var(--font-cond); font-size: 18px; font-weight: 700;
+  color: var(--text-primary); letter-spacing: 0.02em;
+}
+.logo-icon {
+  width: 36px; height: 36px; background: var(--accent-blue);
+  border-radius: 8px; display: flex; align-items: center; justify-content: center;
+}
+.logo-icon svg { width: 20px; height: 20px; fill: white; }
+.logo-sub { font-size: 10px; color: var(--text-muted); letter-spacing: 0.08em; text-transform: uppercase; margin-top: 2px; }
+.sidebar-nav { flex: 1; overflow-y: auto; padding: 12px 0; }
+.nav-section { padding: 0 12px 4px; }
+.nav-label { font-size: 10px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); padding: 12px 8px 4px; }
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 10px; border-radius: var(--radius-sm);
+  cursor: pointer; color: var(--text-secondary);
+  font-size: 13.5px; font-weight: 500; transition: all 0.15s;
+  border: 1px solid transparent; margin-bottom: 1px;
+  white-space: nowrap;
+}
+.nav-item svg { width: 16px; height: 16px; flex-shrink: 0; opacity: 0.7; }
+.nav-item:hover { background: var(--bg-card); color: var(--text-primary); }
+.nav-item:hover svg { opacity: 1; }
+.nav-item.active { background: var(--accent-blue-light); color: var(--accent-blue-hover); border-color: var(--border-active); }
+.nav-item.active svg { opacity: 1; color: var(--accent-blue-hover); }
+.nav-badge { margin-left: auto; background: var(--accent-red); color: white; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 10px; }
+.sidebar-footer { padding: 12px; border-top: 1px solid var(--border); }
+.user-card { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: var(--radius-sm); cursor: pointer; }
+.user-avatar { width: 32px; height: 32px; background: var(--accent-blue); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+.user-name { font-size: 13px; font-weight: 600; }
+.user-role { font-size: 11px; color: var(--text-muted); }
+
+/* MAIN */
+.main { margin-left: 240px; flex: 1; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.topbar {
+  height: 56px; background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; padding: 0 24px; gap: 16px; flex-shrink: 0;
+}
+.topbar-title { font-family: var(--font-cond); font-size: 18px; font-weight: 600; letter-spacing: 0.03em; }
+.topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 14px; border-radius: var(--radius-sm);
+  font-family: var(--font); font-size: 13px; font-weight: 600;
+  cursor: pointer; border: 1px solid transparent; transition: all 0.15s;
+  text-decoration: none;
+}
+.btn-primary { background: var(--accent-blue); color: white; }
+.btn-primary:hover { background: var(--accent-blue-hover); }
+.btn-outline { background: transparent; border-color: var(--border); color: var(--text-secondary); }
+.btn-outline:hover { background: var(--bg-card); color: var(--text-primary); }
+.btn-danger { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.3); color: var(--accent-red); }
+.btn-success { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.3); color: var(--accent-green); }
+.btn svg { width: 14px; height: 14px; }
+.content { flex: 1; overflow-y: auto; padding: 24px; }
+.page { display: none; }
+.page.active { display: block; }
+
+/* CARDS */
+.card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+.card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.card-title { font-family: var(--font-cond); font-size: 15px; font-weight: 600; letter-spacing: 0.03em; display: flex; align-items: center; gap: 8px; }
+.card-title svg { width: 16px; height: 16px; }
+
+/* GRID */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+.grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 16px; }
+.gap-16 { gap: 16px; }
+
+/* STAT CARDS */
+.stat-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px 20px;
+  border-left: 3px solid transparent;
+}
+.stat-card.blue { border-left-color: var(--accent-blue); }
+.stat-card.green { border-left-color: var(--accent-green); }
+.stat-card.amber { border-left-color: var(--accent-amber); }
+.stat-card.red { border-left-color: var(--accent-red); }
+.stat-card.cyan { border-left-color: var(--accent-cyan); }
+.stat-card.purple { border-left-color: var(--accent-purple); }
+.stat-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 6px; }
+.stat-value { font-family: var(--font-cond); font-size: 28px; font-weight: 700; line-height: 1; }
+.stat-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+.stat-icon { float: right; opacity: 0.25; }
+.stat-icon svg { width: 32px; height: 32px; }
+
+/* STATUS BADGES */
+.badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.badge::before { content: ''; width: 5px; height: 5px; border-radius: 50%; }
+.badge-active { background: rgba(16,185,129,0.15); color: var(--accent-green); }
+.badge-active::before { background: var(--accent-green); }
+.badge-manut { background: rgba(245,158,11,0.15); color: var(--accent-amber); }
+.badge-manut::before { background: var(--accent-amber); }
+.badge-parado { background: rgba(239,68,68,0.15); color: var(--accent-red); }
+.badge-parado::before { background: var(--accent-red); }
+.badge-pendente { background: rgba(107,114,128,0.15); color: #9ca3af; }
+.badge-pendente::before { background: #9ca3af; }
+.badge-exec { background: rgba(6,182,212,0.15); color: var(--accent-cyan); }
+.badge-exec::before { background: var(--accent-cyan); }
+.badge-concluido { background: rgba(16,185,129,0.15); color: var(--accent-green); }
+.badge-concluido::before { background: var(--accent-green); }
+.badge-cancelado { background: rgba(239,68,68,0.12); color: #f87171; }
+.badge-cancelado::before { background: #f87171; }
+.badge-preventiva { background: rgba(37,99,235,0.15); color: #60a5fa; }
+.badge-preventiva::before { background: #60a5fa; }
+.badge-corretiva { background: rgba(239,68,68,0.15); color: var(--accent-red); }
+.badge-corretiva::before { background: var(--accent-red); }
+.badge-preditiva { background: rgba(139,92,246,0.15); color: var(--accent-purple); }
+.badge-preditiva::before { background: var(--accent-purple); }
+.badge-critica { background: rgba(239,68,68,0.2); color: var(--accent-red); border: 1px solid rgba(239,68,68,0.4); }
+.badge-critica::before { background: var(--accent-red); }
+.badge-alta { background: rgba(249,115,22,0.15); color: var(--accent-orange); }
+.badge-alta::before { background: var(--accent-orange); }
+.badge-media { background: rgba(245,158,11,0.15); color: var(--accent-amber); }
+.badge-media::before { background: var(--accent-amber); }
+.badge-baixa { background: rgba(16,185,129,0.12); color: var(--accent-green); }
+.badge-baixa::before { background: var(--accent-green); }
+.badge-estoque { background: rgba(239,68,68,0.15); color: var(--accent-red); font-size: 10px; }
+.badge-estoque::before { background: var(--accent-red); }
+.badge-adm { background: rgba(139,92,246,0.15); color: var(--accent-purple); }
+.badge-adm::before { background: var(--accent-purple); }
+.badge-sup { background: rgba(6,182,212,0.15); color: var(--accent-cyan); }
+.badge-sup::before { background: var(--accent-cyan); }
+.badge-tec { background: rgba(16,185,129,0.15); color: var(--accent-green); }
+.badge-tec::before { background: var(--accent-green); }
+
+/* TABLE */
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted); padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+td { padding: 11px 12px; border-bottom: 1px solid var(--border); color: var(--text-secondary); vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(255,255,255,0.02); }
+td.primary { color: var(--text-primary); font-weight: 600; }
+.table-code { font-family: monospace; font-size: 12px; background: rgba(255,255,255,0.06); padding: 2px 6px; border-radius: 4px; color: var(--accent-cyan); }
+
+/* FORMS */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.form-grid.col3 { grid-template-columns: 1fr 1fr 1fr; }
+.form-group { display: flex; flex-direction: column; gap: 5px; }
+.form-group.full { grid-column: 1 / -1; }
+label { font-size: 12px; font-weight: 600; color: var(--text-secondary); letter-spacing: 0.04em; text-transform: uppercase; }
+input, select, textarea {
+  background: var(--bg-input); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 9px 12px;
+  color: var(--text-primary); font-family: var(--font); font-size: 13.5px;
+  outline: none; transition: border 0.15s; width: 100%;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--accent-blue); }
+select option { background: var(--bg-secondary); }
+textarea { resize: vertical; min-height: 80px; }
+.form-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 4px; }
+
+/* MODAL */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+  z-index: 1000; display: none; align-items: center; justify-content: center;
+  backdrop-filter: blur(3px);
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--bg-secondary); border: 1px solid var(--border);
+  border-radius: 12px; padding: 24px; width: 640px; max-width: 95vw;
+  max-height: 90vh; overflow-y: auto;
+}
+.modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.modal-title { font-family: var(--font-cond); font-size: 18px; font-weight: 700; }
+.modal-close { background: none; border: none; color: var(--text-muted); cursor: pointer; font-size: 20px; padding: 4px; }
+.modal-close:hover { color: var(--text-primary); }
+
+/* ALERTS */
+.alert { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; border-radius: var(--radius-sm); border: 1px solid; margin-bottom: 10px; }
+.alert-red { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.3); color: #fca5a5; }
+.alert-amber { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3); color: #fcd34d; }
+.alert svg { width: 16px; height: 16px; flex-shrink: 0; margin-top: 1px; }
+.alert-text { font-size: 13px; }
+.alert-title { font-weight: 700; margin-bottom: 2px; font-size: 13px; }
+
+/* PROGRESS */
+.progress-bar { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.progress-fill { height: 100%; border-radius: 3px; transition: width 0.5s; }
+.progress-blue { background: var(--accent-blue); }
+.progress-green { background: var(--accent-green); }
+.progress-amber { background: var(--accent-amber); }
+.progress-red { background: var(--accent-red); }
+
+/* OS CARD */
+.os-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 16px; margin-bottom: 12px;
+  transition: all 0.15s; cursor: pointer;
+}
+.os-card:hover { border-color: rgba(255,255,255,0.12); background: var(--bg-card-hover); }
+.os-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.os-id { font-family: monospace; font-size: 12px; color: var(--accent-cyan); background: rgba(6,182,212,0.1); padding: 3px 8px; border-radius: 4px; }
+.os-machine { font-weight: 700; font-size: 14px; color: var(--text-primary); margin-bottom: 2px; }
+.os-desc { font-size: 12.5px; color: var(--text-muted); margin-bottom: 10px; }
+.os-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.os-meta { font-size: 12px; color: var(--text-muted); display: flex; align-items: center; gap: 5px; }
+.os-meta svg { width: 13px; height: 13px; }
+
+/* NOTIF DOT */
+.notif-dot { position: relative; }
+.notif-dot::after { content: ''; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; background: var(--accent-red); border-radius: 50%; border: 2px solid var(--bg-secondary); }
+
+/* DIVIDER */
+.divider { height: 1px; background: var(--border); margin: 16px 0; }
+.mt-16 { margin-top: 16px; }
+.mt-20 { margin-top: 20px; }
+.mb-16 { margin-bottom: 16px; }
+.flex { display: flex; }
+.flex-center { display: flex; align-items: center; }
+.flex-between { display: flex; align-items: center; justify-content: space-between; }
+.gap-8 { gap: 8px; }
+.gap-12 { gap: 12px; }
+.text-muted { color: var(--text-muted); }
+.text-sm { font-size: 12px; }
+.font-cond { font-family: var(--font-cond); }
+.fw-700 { font-weight: 700; }
+
+/* TIMELINE */
+.timeline { position: relative; padding-left: 24px; }
+.timeline::before { content: ''; position: absolute; left: 8px; top: 0; bottom: 0; width: 1px; background: var(--border); }
+.timeline-item { position: relative; padding-bottom: 20px; }
+.timeline-dot { position: absolute; left: -20px; top: 3px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--bg-secondary); }
+.timeline-dot.blue { background: var(--accent-blue); }
+.timeline-dot.green { background: var(--accent-green); }
+.timeline-dot.amber { background: var(--accent-amber); }
+.timeline-dot.red { background: var(--accent-red); }
+.timeline-time { font-size: 11px; color: var(--text-muted); margin-bottom: 2px; }
+.timeline-text { font-size: 13px; color: var(--text-secondary); }
+
+/* CHART container */
+.chart-container { position: relative; height: 200px; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+
+/* PRINT / PDF */
+@media print {
+  body { background:#fff!important;color:#000!important;overflow:visible!important;display:block!important; }
+  .sidebar,.topbar,.tabs,.btn,input[type=date],.form-actions,.card-header>div:last-child { display:none!important; }
+  .main { margin-left:0!important;height:auto!important;overflow:visible!important; }
+  .content { overflow:visible!important;padding:0!important; }
+  .page { display:none!important; }
+  #print-area { display:block!important; }
+  .card,.stat-card { background:#fff!important;border:1px solid #ccc!important;break-inside:avoid; }
+  th,td { color:#000!important;border-color:#ccc!important; }
+  .stat-label,.stat-sub,.text-muted { color:#555!important; }
+  .stat-value { color:#000!important; }
+  .badge { border:1px solid #999!important;color:#000!important;background:#eee!important; }
+  .badge::before { display:none!important; }
+  .table-code { background:#eee!important;color:#000!important; }
+  .progress-bar,.progress-fill { display:none!important; }
+}
+#print-area { display:none; }
+
+/* SUPPLY METER */
+.supply-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.supply-row:last-child { border-bottom: none; }
+.supply-name { flex: 1; font-size: 13px; font-weight: 500; }
+.supply-qty { font-family: var(--font-cond); font-size: 14px; font-weight: 700; min-width: 40px; text-align: right; }
+.supply-bar-wrap { width: 100px; }
+
+/* MECHANIC CARD */
+.mec-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+.mec-avatar { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--font-cond); font-size: 16px; font-weight: 700; flex-shrink: 0; }
+.mec-av-blue { background: rgba(37,99,235,0.25); color: var(--accent-blue-hover); }
+.mec-av-green { background: rgba(16,185,129,0.25); color: var(--accent-green); }
+.mec-av-amber { background: rgba(245,158,11,0.25); color: var(--accent-amber); }
+.mec-av-purple { background: rgba(139,92,246,0.25); color: var(--accent-purple); }
+.kpi-row { display: flex; gap: 8px; margin-top: 12px; }
+.kpi-mini { flex: 1; background: var(--bg-input); border-radius: var(--radius-sm); padding: 8px; text-align: center; }
+.kpi-mini-val { font-family: var(--font-cond); font-size: 18px; font-weight: 700; }
+.kpi-mini-lbl { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.notification-item { display:flex;align-items:flex-start;gap:12px;padding:14px 20px;border-bottom:1px solid var(--border);position:relative;transition:background .15s; }
+.notification-item:last-child { border-bottom:none; }
+.notification-item:hover { background:rgba(255,255,255,0.02); }
+.notification-item.lida { opacity:.5; }
+.notification-item .notif-unread-dot { width:8px;height:8px;border-radius:50%;background:var(--accent-blue);flex-shrink:0;margin-top:5px; }
+.notification-item .notif-unread-dot.hidden { background:transparent; }
+.notif-icon { width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0; }
+.notif-icon svg { width:18px;height:18px; }
+.notif-body { flex:1;min-width:0; }
+.notif-msg { font-size:13px;font-weight:600;color:var(--text-primary);line-height:1.4; }
+.notif-detail { font-size:12px;color:var(--text-secondary);margin-top:2px;line-height:1.4; }
+.notif-time { font-size:11px;color:var(--text-muted);margin-top:4px; }
+.notif-actions { display:flex;gap:8px;margin-top:8px;flex-wrap:wrap; }
+.notif-action-btn { font-size:11px;font-weight:600;padding:3px 10px;border-radius:4px;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--text-secondary);transition:all .15s; }
+.notif-action-btn:hover { background:var(--bg-card);color:var(--text-primary); }
+.notif-dismiss { background:none;border:none;color:var(--text-muted);cursor:pointer;font-size:18px;padding:0 4px;line-height:1;flex-shrink:0;opacity:.6; }
+.notif-dismiss:hover { opacity:1;color:var(--accent-red); }
+.tabs { display: flex; gap: 4px; background: var(--bg-input); padding: 4px; border-radius: var(--radius-sm); margin-bottom: 16px; }
+.tab { padding: 7px 14px; border-radius: 4px; font-size: 13px; font-weight: 600; cursor: pointer; color: var(--text-muted); transition: all 0.15s; }
+.tab.active { background: var(--bg-card); color: var(--text-primary); }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<!-- LOADING OVERLAY -->
+<div id="db-loading" style="position:fixed;inset:0;background:#0d0f14;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px">
+  <div style="font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:700;color:#f1f5f9;letter-spacing:.04em">GEMAN</div>
+  <div style="font-size:13px;color:#475569;letter-spacing:.08em;text-transform:uppercase" id="db-loading-msg">Conectando ao banco de dados...</div>
+  <div style="width:200px;height:3px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden;margin-top:4px">
+    <div id="db-loading-bar" style="height:100%;width:0%;background:#2563eb;border-radius:2px;transition:width .4s ease"></div>
+  </div>
+</div>
+
+<!-- DB CONFIG NOTICE (shown if not configured) -->
+<div id="db-config-notice" style="display:none;position:fixed;top:0;left:0;right:0;z-index:500;background:rgba(245,158,11,0.15);border-bottom:1px solid rgba(245,158,11,0.4);padding:10px 24px;font-size:13px;color:#fcd34d;display:flex;align-items:center;gap:10px">
+  <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><path d="M12 2L1 21h22M12 6l7.5 13h-15M11 10v4h2v-4m0 6v2h-2v-2"/></svg>
+  <span><strong>Banco de dados não configurado.</strong> O app está rodando com dados locais. Configure o Firebase nas instruções abaixo para ativar a persistência.</span>
+  <button onclick="abrirConfigDB()" style="margin-left:auto;background:rgba(245,158,11,.2);border:1px solid rgba(245,158,11,.4);color:#fcd34d;padding:4px 14px;border-radius:6px;cursor:pointer;font-size:12px;font-weight:600">Configurar</button>
+  <button onclick="document.getElementById('db-config-notice').style.display='none'" style="background:none;border:none;color:#fcd34d;cursor:pointer;font-size:18px;padding:0 4px">×</button>
+</div>
+
+<!-- DB CONFIG MODAL -->
+<div class="modal-overlay" id="modal-db-config">
+  <div class="modal" style="width:580px">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">Configurar Firebase Firestore</div>
+        <div style="font-size:12px;color:var(--text-muted);margin-top:3px">Cole as credenciais do seu projeto Firebase para ativar a persistência de dados</div>
+      </div>
+      <button class="modal-close" onclick="closeModal('modal-db-config')">×</button>
+    </div>
+    <div style="background:var(--bg-input);border-radius:var(--radius-sm);padding:14px 16px;margin-bottom:16px;font-size:12px;color:var(--text-secondary);line-height:1.7">
+      <strong style="color:var(--text-primary);display:block;margin-bottom:6px">Como obter as credenciais:</strong>
+      1. Acesse <span style="color:var(--accent-cyan)">console.firebase.google.com</span> e crie um projeto<br>
+      2. Vá em <strong>Configurações do Projeto → Seus apps → Web</strong><br>
+      3. Copie o objeto <code style="background:rgba(255,255,255,.08);padding:1px 5px;border-radius:3px">firebaseConfig</code><br>
+      4. No Firestore, ative o banco em modo <strong>Teste</strong> (regras abertas por 30 dias)<br>
+      5. Cole cada campo abaixo e clique em Salvar e Conectar
+    </div>
+    <div class="form-grid">
+      <div class="form-group full"><label>API Key</label><input id="fb-apiKey" placeholder="AIzaSy..."></div>
+      <div class="form-group"><label>Auth Domain</label><input id="fb-authDomain" placeholder="meu-app.firebaseapp.com"></div>
+      <div class="form-group"><label>Project ID</label><input id="fb-projectId" placeholder="meu-app-12345"></div>
+      <div class="form-group"><label>Storage Bucket</label><input id="fb-storageBucket" placeholder="meu-app.appspot.com"></div>
+      <div class="form-group"><label>Messaging Sender ID</label><input id="fb-messagingSenderId" placeholder="123456789"></div>
+      <div class="form-group"><label>App ID</label><input id="fb-appId" placeholder="1:123:web:abc..."></div>
+    </div>
+    <div id="fb-connect-status" style="display:none;margin:12px 0;font-size:13px;padding:10px 14px;border-radius:6px"></div>
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-db-config')">Cancelar</button>
+      <button class="btn btn-primary" onclick="conectarFirebase()">
+        <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M17 3H7c-1.1 0-2 .9-2 2v16l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
+        Salvar e Conectar
+      </button>
+    </div>
+  </div>
+</div>
+
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-mark">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24"><path d="M3 3h18v2H3zm0 4h18v2H3zm0 4h10v2H3zm0 4h10v2H3zm12-1l4 4-4 4v-3H9v-2h6z"/></svg>
+      </div>
+      <div>
+        <div>GEMAN</div>
+        <div class="logo-sub">Tecelagem · Manutenção</div>
+      </div>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section">
+      <div class="nav-label">Principal</div>
+      <div class="nav-item active" onclick="showPage('dashboard', this)">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 3v7h8V3m-8 18h8V12h-8M3 21h8v-7H3m0-11v7h8V3z"/></svg>
+        Dashboard
+      </div>
+      <div class="nav-item notif-dot" onclick="showPage('notificacoes', this)">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 6.5c0-2.5-2-4.5-4.5-4.5S12 4 12 6.5c0 3.9-1.8 5.4-3 6.5H3v2h18v-2c-1.2-1.1-3-2.6-3-6.5M5.2 13l.8-.7c1.6-1.4 3-2.9 3-5.8C9 4.5 10.6 3 12.5 3c1.5 0 2.8.9 3.4 2.1.3-.1.7-.1 1.1-.1.3 0 .7 0 1 .1V3C18 1.3 16.7 0 15 0H9C7.3 0 6 1.3 6 3v1.4c0 .3-.2.5-.5.5S5 4.7 5 4.4V3C5 1.3 3.7 0 2 0v2c.6 0 1 .4 1 1v1.5c0 1.9.8 3.4 2.1 4.5L4 9.9V13h1.2zm6.8 9c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2z"/></svg>
+        Notificações
+        <span class="nav-badge">4</span>
+      </div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Cadastros</div>
+      <div class="nav-item" onclick="showPage('maquinas', this)">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 3v2H7V3H5v2H3v4l2 2v8h14v-8l2-2V5h-2V3h-2v2h-2V3H9m0 4h6v2h2v2l-2 2v6H9v-6L7 9V7h2z"/></svg>
+        Máquinas
+      </div>
+      <div class="nav-item" onclick="showPage('suprimentos', this)">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2m0 2v14h14V5H5m2 3h10v2H7V8m0 4h10v2H7v-2z"/></svg>
+        Suprimentos
+      </div>
+      <div class="nav-item" onclick="showPage('mecanicos', this)">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/></svg>
+        Mecânicos
+      </div>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Operação</div>
+      <div class="nav-item" onclick="showPage('agendamentos', this)">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-2 .89-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.11-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z"/></svg>
+        Agendamentos
+      </div>
+      <div class="nav-item" onclick="showPage('execucao', this)">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.49 5.48c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-3.6 13.9l1-4.4 2.1 2v6h2v-7.5l-2.1-2 .6-3c1.3 1.5 3.3 2.5 5.5 2.5v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1l-5.2 2.2v4.7h2v-3.4l1.8-.7-1.6 8.1-4.9-1-.4 2 7 1.4z"/></svg>
+        Execução OS
+      </div>
+      <div class="nav-item" onclick="showPage('relatorios', this)">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 3l3.5 3.5-1.4 1.4L13 9.8V17h-2V9.8l-1.1 1.1-1.4-1.4L12 6z"/></svg>
+        Relatórios
+      </div>
+    </div>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="user-card">
+      <div class="user-avatar">AD</div>
+      <div>
+        <div class="user-name">Admin Geral</div>
+        <div class="user-role">Administrador</div>
+      </div>
+    </div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main class="main">
+  <header class="topbar">
+    <div class="topbar-title" id="page-title">Dashboard</div>
+    <div class="topbar-right">
+      <button class="btn btn-outline" onclick="openModal('modal-os')">
+        <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M19 3H5c-1.1 0-2 .9-2 2v14l4-4h12c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 4l3.5 3.5-1.4 1.4L13 9.8V17h-2V9.8l-1.1 1.1-1.4-1.4L12 7z"/></svg>
+        Nova OS
+      </button>
+      <button class="btn btn-primary" onclick="openModal('modal-agend')">
+        <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        Agendar Manutenção
+      </button>
+    </div>
+  </header>
+
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div class="page active" id="page-dashboard">
+      <!-- Alerts -->
+      <div id="alertas-area">
+        <div class="alert alert-red">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L1 21h22M12 6l7.5 13h-15M11 10v4h2v-4m0 6v2h-2v-2"/></svg>
+          <div><div class="alert-title">Máquina Parada — Máq. 05 (Tear Omniplus-i)</div><div class="alert-text">Parada há 3 horas. OS Corretiva #11183 em aberto.</div></div>
+        </div>
+        <div class="alert alert-amber">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L1 21h22M12 6l7.5 13h-15M11 10v4h2v-4m0 6v2h-2v-2"/></svg>
+          <div><div class="alert-title">Estoque Crítico — Óleo Mobil Gear 600 XP 150</div><div class="alert-text">Quantidade atual: 2 L (mínimo: 10 L). Reabastecer urgente.</div></div>
+        </div>
+      </div>
+
+      <!-- Stats Row -->
+      <div class="grid-4 mt-16">
+        <div class="stat-card blue">
+          <div class="stat-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 3v2H7V3H5v2H3v4l2 2v8h14v-8l2-2V5h-2V3h-2v2h-2V3H9m0 4h6v2h2v2l-2 2v6H9v-6L7 9V7h2z"/></svg></div>
+          <div class="stat-label">Total de Máquinas</div>
+          <div class="stat-value">30</div>
+          <div class="stat-sub">28 ativas · 1 em manutenção · 1 parada</div>
+        </div>
+        <div class="stat-card amber">
+          <div class="stat-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-2 .89-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.11-.9-2-2-2z"/></svg></div>
+          <div class="stat-label">Manutenções Pendentes</div>
+          <div class="stat-value" style="color:var(--accent-amber)">7</div>
+          <div class="stat-sub">2 críticas · 3 altas · 2 médias</div>
+        </div>
+        <div class="stat-card cyan">
+          <div class="stat-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg></div>
+          <div class="stat-label">Em Execução</div>
+          <div class="stat-value" style="color:var(--accent-cyan)">3</div>
+          <div class="stat-sub">2 preventivas · 1 corretiva</div>
+        </div>
+        <div class="stat-card green">
+          <div class="stat-icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg></div>
+          <div class="stat-label">Concluídas no Mês</div>
+          <div class="stat-value" style="color:var(--accent-green)">41</div>
+          <div class="stat-sub">MTTR: 4.2h · MTBF: 312h</div>
+        </div>
+      </div>
+
+      <!-- Charts + OS Recentes -->
+      <div class="grid-2 mt-16">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M22 21H2V3h2v16h2v-9h4v9h2V6h4v13h2v-5h4v5z"/></svg>
+              Manutenções por Tipo — Março 2025
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartTipos"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/></svg>
+              Consumo de Suprimentos (L/Kg)
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartSuprimentos"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2 mt-16">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z"/></svg>
+              Próximas Manutenções
+            </div>
+            <button class="btn btn-outline" onclick="showPage('agendamentos', null)" style="font-size:12px;padding:5px 10px">Ver todas</button>
+          </div>
+          <div class="timeline">
+            <div class="timeline-item">
+              <div class="timeline-dot blue"></div>
+              <div class="timeline-time">Hoje 14:00 · OS #11185</div>
+              <div class="timeline-text"><strong>Máq. 13 — Terryplus-i</strong> · Preventiva · José Silva</div>
+            </div>
+            <div class="timeline-item">
+              <div class="timeline-dot amber"></div>
+              <div class="timeline-time">Hoje 16:30 · OS #11186</div>
+              <div class="timeline-text"><strong>Máq. 01 — Omniplus</strong> · Verificação de correia · Carlos Lima</div>
+            </div>
+            <div class="timeline-item">
+              <div class="timeline-dot blue"></div>
+              <div class="timeline-time">Amanhã 08:00 · OS #11187</div>
+              <div class="timeline-text"><strong>Máq. 46 — Terryplus-i Jac</strong> · Preventiva Geral · João Nunes</div>
+            </div>
+            <div class="timeline-item">
+              <div class="timeline-dot green"></div>
+              <div class="timeline-time">27/03 09:00 · OS #11188</div>
+              <div class="timeline-text"><strong>Máq. 04 — Omniplus-i</strong> · Troca de óleo · Pedro Costa</div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2m7 3a4 4 0 100 8 4 4 0 000-8m0 2a2 2 0 110 4 2 2 0 010-4m-7 9.83V20h14v-2.17C17.33 16.73 14.77 16 12 16c-2.77 0-5.33.73-7 1.83z"/></svg>
+              Performance Mecânicos
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="chartMecanicos"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Estoque baixo -->
+      <div class="card mt-16">
+        <div class="card-header">
+          <div class="card-title">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L1 21h22M12 6l7.5 13h-15M11 10v4h2v-4m0 6v2h-2v-2"/></svg>
+            Alertas de Estoque Baixo
+          </div>
+        </div>
+        <div id="supply-alerts">
+          <div class="supply-row">
+            <div class="supply-name">Óleo Mobil Gear 600 XP 150 <span class="badge badge-estoque">CRÍTICO</span></div>
+            <div class="supply-bar-wrap"><div class="progress-bar"><div class="progress-fill progress-red" style="width:20%"></div></div></div>
+            <div class="supply-qty" style="color:var(--accent-red)">2 L</div>
+          </div>
+          <div class="supply-row">
+            <div class="supply-name">Óleo Mobil SHC 629</div>
+            <div class="supply-bar-wrap"><div class="progress-bar"><div class="progress-fill progress-amber" style="width:35%"></div></div></div>
+            <div class="supply-qty" style="color:var(--accent-amber)">3.5 L</div>
+          </div>
+          <div class="supply-row">
+            <div class="supply-name">Correia Dentada Picanol 6R</div>
+            <div class="supply-bar-wrap"><div class="progress-bar"><div class="progress-fill progress-amber" style="width:40%"></div></div></div>
+            <div class="supply-qty" style="color:var(--accent-amber)">2 un</div>
+          </div>
+          <div class="supply-row">
+            <div class="supply-name">Filtro de Ar C280</div>
+            <div class="supply-bar-wrap"><div class="progress-bar"><div class="progress-fill progress-blue" style="width:55%"></div></div></div>
+            <div class="supply-qty">5 un</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MÁQUINAS -->
+    <div class="page" id="page-maquinas">
+      <div class="flex-between mb-16">
+        <div style="display:flex;gap:8px">
+          <input type="text" placeholder="Buscar máquina..." style="width:240px" id="search-maq">
+          <select style="width:160px">
+            <option>Todos os status</option>
+            <option>Ativo</option>
+            <option>Em manutenção</option>
+            <option>Parado</option>
+          </select>
+          <select style="width:160px">
+            <option>Todas categorias</option>
+            <option>Tecido Brim</option>
+            <option>Tecido Lençol</option>
+            <option>Felpudo</option>
+            <option>Felpudo Jac</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="openModal('modal-maquina')">
+          <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+          Nova Máquina
+        </button>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table id="tabela-maquinas">
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Nome / Modelo</th>
+                <th>Categoria</th>
+                <th>Fabricante</th>
+                <th>Nº Série</th>
+                <th>Data Aq.</th>
+                <th>Velocidade</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-maquinas"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUPRIMENTOS -->
+    <div class="page" id="page-suprimentos">
+      <div class="flex-between mb-16">
+        <div style="display:flex;gap:8px">
+          <input type="text" placeholder="Buscar suprimento..." style="width:240px">
+          <select style="width:160px">
+            <option>Todas categorias</option>
+            <option>Óleos e Lubrificantes</option>
+            <option>Peças Mecânicas</option>
+            <option>Filtros</option>
+            <option>Elétrico/Eletrônico</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="abrirNovoSuprimento()">
+          <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+          Novo Suprimento
+        </button>
+      </div>
+      <div class="grid-4 mb-16">
+        <div class="stat-card blue"><div class="stat-label">Total de Itens</div><div class="stat-value">48</div></div>
+        <div class="stat-card red"><div class="stat-label">Estoque Crítico</div><div class="stat-value" style="color:var(--accent-red)">3</div></div>
+        <div class="stat-card amber"><div class="stat-label">Estoque Baixo</div><div class="stat-value" style="color:var(--accent-amber)">7</div></div>
+        <div class="stat-card green"><div class="stat-label">Itens OK</div><div class="stat-value" style="color:var(--accent-green)">38</div></div>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Código</th>
+                <th>Nome do Suprimento</th>
+                <th>Categoria</th>
+                <th>Qtd. Estoque</th>
+                <th>Qtd. Mínima</th>
+                <th>Localização</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-suprimentos"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- MECÂNICOS -->
+    <div class="page" id="page-mecanicos">
+      <div class="flex-between mb-16">
+        <input type="text" placeholder="Buscar mecânico..." style="width:240px">
+        <button class="btn btn-primary" onclick="abrirNovoMecanico()">
+          <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+          Novo Mecânico
+        </button>
+      </div>
+      <div class="grid-3" id="grid-mecanicos"></div>
+    </div>
+
+    <!-- AGENDAMENTOS -->
+    <div class="page" id="page-agendamentos">
+      <div class="flex-between mb-16">
+        <div style="display:flex;gap:8px">
+          <select style="width:160px">
+            <option>Todos os tipos</option>
+            <option>Preventiva</option>
+            <option>Corretiva</option>
+            <option>Preditiva</option>
+          </select>
+          <select style="width:160px">
+            <option>Todos os status</option>
+            <option>Pendente</option>
+            <option>Em Execução</option>
+            <option>Concluído</option>
+            <option>Cancelado</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="openModal('modal-agend')">
+          <svg viewBox="0 0 24 24" fill="currentColor" width="14" height="14"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+          Novo Agendamento
+        </button>
+      </div>
+      <div id="lista-os"></div>
+    </div>
+
+    <!-- EXECUÇÃO -->
+    <div class="page" id="page-execucao">
+      <div class="grid-2">
+        <!-- Coluna esquerda: lista de OS em execução -->
+        <div>
+          <div class="card mb-16">
+            <div class="card-header">
+              <div class="card-title">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/></svg>
+                OS em Execução
+              </div>
+            </div>
+            <div id="os-execucao-list"></div>
+          </div>
+          <!-- Suprimentos utilizados na OS ativa -->
+          <div class="card" id="card-sup-utilizados" style="display:none">
+            <div class="card-header">
+              <div class="card-title">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><path d="M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2"/></svg>
+                Suprimentos Utilizados
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:12px">
+              <select id="exec-sup-sel" style="flex:1;font-size:13px"></select>
+              <input id="exec-sup-qtd" type="number" min="0.1" step="0.1" placeholder="Qtd." style="width:80px">
+              <button class="btn btn-outline" style="white-space:nowrap;font-size:12px" onclick="adicionarSuprimentoOS()">+ Adicionar</button>
+            </div>
+            <div id="exec-sup-lista" style="font-size:13px;color:var(--text-muted)">Nenhum suprimento adicionado.</div>
+          </div>
+        </div>
+
+        <!-- Coluna direita: painel de execução da OS ativa -->
+        <div class="card" id="card-execucao-painel">
+          <!-- Estado: nenhuma OS selecionada -->
+          <div id="exec-empty" style="text-align:center;padding:48px 24px;color:var(--text-muted)">
+            <svg viewBox="0 0 24 24" fill="currentColor" width="40" height="40" style="opacity:.3;margin-bottom:12px"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 3l3.5 3.5-1.4 1.4L13 9.8V17h-2V9.8l-1.1 1.1-1.4-1.4L12 6z"/></svg>
+            <div style="font-size:14px;font-weight:600;margin-bottom:6px">Nenhuma OS selecionada</div>
+            <div style="font-size:12px">Clique em uma OS ao lado para abrir o painel de execução</div>
+          </div>
+
+          <!-- Estado: OS carregada -->
+          <div id="exec-painel" style="display:none">
+            <div class="card-header" style="margin-bottom:14px">
+              <div class="card-title" id="exec-titulo">Registro de Atividades</div>
+              <div id="exec-timer" style="font-family:monospace;font-size:14px;color:var(--accent-cyan);background:rgba(6,182,212,0.1);padding:4px 10px;border-radius:6px">00:00:00</div>
+            </div>
+
+            <!-- Info da OS -->
+            <div style="background:var(--bg-input);border-radius:var(--radius-sm);padding:12px;margin-bottom:14px">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px">
+                <div><span style="color:var(--text-muted)">Máquina:</span> <strong id="exec-maq"></strong></div>
+                <div><span style="color:var(--text-muted)">Mecânico:</span> <strong id="exec-mec"></strong></div>
+                <div><span style="color:var(--text-muted)">Tipo:</span> <span id="exec-tipo-badge"></span></div>
+                <div><span style="color:var(--text-muted)">Prioridade:</span> <span id="exec-prior-badge"></span></div>
+              </div>
+            </div>
+
+            <!-- Checklist -->
+            <div style="font-size:12px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">
+              Checklist &nbsp;<span id="exec-checklist-prog" style="color:var(--accent-green);font-size:11px"></span>
+            </div>
+            <div id="checklist-items" style="margin-bottom:14px"></div>
+
+            <div class="divider"></div>
+
+            <!-- Laudo -->
+            <div class="form-group" style="margin-top:14px;margin-bottom:14px">
+              <label>Observações / Laudo Técnico</label>
+              <textarea id="exec-laudo" rows="4" placeholder="Descreva as atividades realizadas, peças trocadas, anomalias encontradas..."></textarea>
+            </div>
+
+            <!-- Rascunho salvo -->
+            <div id="exec-rascunho-info" style="display:none;font-size:12px;color:var(--accent-green);margin-bottom:10px">
+              ✓ Rascunho salvo em <span id="exec-rascunho-hora"></span>
+            </div>
+
+            <div class="form-actions">
+              <button class="btn btn-outline" onclick="salvarRascunho()">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M17 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V7l-4-4zm-5 16a3 3 0 110-6 3 3 0 010 6zm3-10H5V5h10v4z"/></svg>
+                Salvar Rascunho
+              </button>
+              <button class="btn btn-success" onclick="finalizarOS()">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/></svg>
+                Finalizar OS
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RELATÓRIOS -->
+    <div class="page" id="page-relatorios">
+
+      <!-- Tabs -->
+      <div class="tabs" id="rel-tabs" style="margin-bottom:20px">
+        <div class="tab active" onclick="setTab(this,'rel-visao-geral')">Visão Geral</div>
+        <div class="tab" onclick="setTab(this,'rel-maquinas')">Por Máquina</div>
+        <div class="tab" onclick="setTab(this,'rel-mecanicos')">Mecânicos</div>
+        <div class="tab" onclick="setTab(this,'rel-suprimentos')">Suprimentos</div>
+        <div class="tab" onclick="setTab(this,'rel-mttr')">MTTR / MTBF</div>
+      </div>
+
+      <!-- ===== ABA 1: VISÃO GERAL ===== -->
+      <div id="rel-visao-geral">
+        <div class="grid-4 mb-16">
+          <div class="stat-card blue"><div class="stat-label">Manutenções no Mês</div><div class="stat-value">41</div><div class="stat-sub">+8% vs mês anterior</div></div>
+          <div class="stat-card green"><div class="stat-label">Taxa de Conclusão</div><div class="stat-value" style="color:var(--accent-green)">94%</div><div class="stat-sub">38 de 41 no prazo</div></div>
+          <div class="stat-card amber"><div class="stat-label">MTTR Médio</div><div class="stat-value" style="color:var(--accent-amber)">4.2h</div><div class="stat-sub">Tempo médio de reparo</div></div>
+          <div class="stat-card cyan"><div class="stat-label">MTBF Médio</div><div class="stat-value" style="color:var(--accent-cyan)">312h</div><div class="stat-sub">Tempo médio entre falhas</div></div>
+        </div>
+        <div class="grid-2 mb-16">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Manutenções por Mês</div></div>
+            <div class="chart-container"><canvas id="chartMensal"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">Distribuição por Tipo</div></div>
+            <div class="chart-container"><canvas id="chartRelTipos"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Histórico de Manutenções</div>
+            <div style="display:flex;gap:8px">
+              <input type="date" id="rel-data-de" style="width:140px">
+              <input type="date" id="rel-data-ate" style="width:140px">
+              <button class="btn btn-primary" style="font-size:12px;padding:6px 12px" onclick="exportarPDF()">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M19 3H5c-1.1 0-2 .9-2 2v14l4-4h12c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>
+                Exportar PDF
+              </button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>OS</th><th>Máquina</th><th>Tipo</th><th>Mecânico</th><th>Início</th><th>Duração</th><th>Suprimentos</th><th>Status</th></tr></thead>
+              <tbody id="tbody-relatorio"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== ABA 2: POR MÁQUINA ===== -->
+      <div id="rel-maquinas" style="display:none">
+        <div class="grid-2 mb-16">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Máquinas com Maior Recorrência</div></div>
+            <div class="chart-container"><canvas id="chartRecorrencia"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">OS por Categoria</div></div>
+            <div class="chart-container"><canvas id="chartRelCat"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Resumo por Máquina</div>
+            <button class="btn btn-primary" style="font-size:12px;padding:6px 12px" onclick="exportarPDF()">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M19 3H5c-1.1 0-2 .9-2 2v14l4-4h12c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>
+              Exportar PDF
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Máquina</th><th>Categoria</th><th>Status</th><th>Total OS</th><th>Preventivas</th><th>Corretivas</th><th>Última OS</th></tr></thead>
+              <tbody id="tbody-rel-maquinas"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== ABA 3: MECÂNICOS ===== -->
+      <div id="rel-mecanicos" style="display:none">
+        <div class="grid-2 mb-16">
+          <div class="card">
+            <div class="card-header"><div class="card-title">OS Concluídas por Mecânico</div></div>
+            <div class="chart-container"><canvas id="chartMecanicosRel"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">MTTR por Mecânico (horas)</div></div>
+            <div class="chart-container"><canvas id="chartMttrMec"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Performance da Equipe</div>
+            <button class="btn btn-primary" style="font-size:12px;padding:6px 12px" onclick="exportarPDF()">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M19 3H5c-1.1 0-2 .9-2 2v14l4-4h12c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>
+              Exportar PDF
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Mecânico</th><th>Função</th><th>Turno</th><th>OS/mês</th><th>MTTR</th><th>Eficiência</th><th>Nível</th></tr></thead>
+              <tbody id="tbody-rel-mecanicos"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== ABA 4: SUPRIMENTOS ===== -->
+      <div id="rel-suprimentos" style="display:none">
+        <div class="grid-4 mb-16">
+          <div class="stat-card blue"><div class="stat-label">Total de Itens</div><div class="stat-value" id="rel-sup-total">—</div></div>
+          <div class="stat-card red"><div class="stat-label">Estoque Crítico</div><div class="stat-value" id="rel-sup-crit" style="color:var(--accent-red)">—</div></div>
+          <div class="stat-card amber"><div class="stat-label">Estoque Baixo</div><div class="stat-value" id="rel-sup-baixo" style="color:var(--accent-amber)">—</div></div>
+          <div class="stat-card green"><div class="stat-label">Itens OK</div><div class="stat-value" id="rel-sup-ok" style="color:var(--accent-green)">—</div></div>
+        </div>
+        <div class="grid-2 mb-16">
+          <div class="card">
+            <div class="card-header"><div class="card-title">Consumo por Suprimento</div></div>
+            <div class="chart-container"><canvas id="chartSupConsumo"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">Estoque Atual vs Mínimo</div></div>
+            <div class="chart-container"><canvas id="chartSupEstoque"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Posição de Estoque</div>
+            <button class="btn btn-primary" style="font-size:12px;padding:6px 12px" onclick="exportarPDF()">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M19 3H5c-1.1 0-2 .9-2 2v14l4-4h12c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>
+              Exportar PDF
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Código</th><th>Suprimento</th><th>Categoria</th><th>Estoque</th><th>Mínimo</th><th>% Nível</th><th>Status</th></tr></thead>
+              <tbody id="tbody-rel-suprimentos"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== ABA 5: MTTR / MTBF ===== -->
+      <div id="rel-mttr" style="display:none">
+        <div class="grid-4 mb-16">
+          <div class="stat-card amber"><div class="stat-label">MTTR Geral</div><div class="stat-value" style="color:var(--accent-amber)">4.2h</div><div class="stat-sub">Tempo Médio de Reparo</div></div>
+          <div class="stat-card cyan"><div class="stat-label">MTBF Geral</div><div class="stat-value" style="color:var(--accent-cyan)">312h</div><div class="stat-sub">Tempo Médio Entre Falhas</div></div>
+          <div class="stat-card red"><div class="stat-label">Disponibilidade</div><div class="stat-value" style="color:var(--accent-green)">98.7%</div><div class="stat-sub">Uptime do parque</div></div>
+          <div class="stat-card purple"><div class="stat-label">Paradas no Mês</div><div class="stat-value" style="color:var(--accent-purple)">3</div><div class="stat-sub">Máq. 05, 09, 14</div></div>
+        </div>
+        <div class="grid-2 mb-16">
+          <div class="card">
+            <div class="card-header"><div class="card-title">MTTR por Tipo de Manutenção</div></div>
+            <div class="chart-container"><canvas id="chartMttrTipo"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="card-header"><div class="card-title">Evolução do MTBF (meses)</div></div>
+            <div class="chart-container"><canvas id="chartMtbfEvolucao"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">MTTR / MTBF por Máquina</div>
+            <button class="btn btn-primary" style="font-size:12px;padding:6px 12px" onclick="exportarPDF()">
+              <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M19 3H5c-1.1 0-2 .9-2 2v14l4-4h12c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>
+              Exportar PDF
+            </button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Máquina</th><th>Categoria</th><th>Nº Paradas</th><th>MTTR (h)</th><th>MTBF (h)</th><th>Disponibilidade</th><th>Tendência</th></tr></thead>
+              <tbody id="tbody-rel-mttr"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- NOTIFICAÇÕES -->
+    <div class="page" id="page-notificacoes">
+
+      <!-- Header + filtros -->
+      <div class="flex-between mb-16">
+        <div style="display:flex;gap:8px;align-items:center">
+          <select id="notif-filtro" style="width:180px" onchange="renderNotificacoes()">
+            <option value="todas">Todas</option>
+            <option value="nao-lidas">Não lidas</option>
+            <option value="critica">🔴 Críticas</option>
+            <option value="alerta">🟡 Alertas</option>
+            <option value="info">🔵 Informativas</option>
+            <option value="sucesso">🟢 Concluídas</option>
+          </select>
+          <span id="notif-count-badge" class="badge badge-parado" style="font-size:11px"></span>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-outline" style="font-size:12px" onclick="marcarTodasLidas()">✓ Marcar todas como lidas</button>
+          <button class="btn btn-danger" style="font-size:12px" onclick="limparLidas()">Limpar lidas</button>
+        </div>
+      </div>
+
+      <!-- Lista -->
+      <div class="card" style="padding:0">
+        <div id="notif-list" style="padding:0 4px"></div>
+        <div id="notif-empty" style="display:none;text-align:center;padding:48px;color:var(--text-muted)">
+          <svg viewBox="0 0 24 24" fill="currentColor" width="40" height="40" style="opacity:.25;margin-bottom:12px"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+          <div style="font-size:14px;font-weight:600">Nenhuma notificação</div>
+          <div style="font-size:12px;margin-top:4px">Tudo em ordem por aqui.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- PRINT AREA (hidden, revealed only during print) -->
+<div id="print-area"></div>
+
+<!-- MODALS -->
+<!-- Modal Máquina -->
+<div class="modal-overlay" id="modal-maquina">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Cadastrar Máquina</div>
+      <button class="modal-close" onclick="closeModal('modal-maquina')">×</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group"><label>Código da Máquina</label><input id="maq-codigo" placeholder="Ex: Máq. 31"></div>
+      <div class="form-group"><label>Nome / Tipo</label><input id="maq-nome" placeholder="Ex: Tear Omniplus-i"></div>
+      <div class="form-group"><label>Categoria / Setor</label>
+        <select id="maq-cat"><option>Tecido Brim</option><option>Tecido Lençol</option><option>Felpudo</option><option>Felpudo Jac</option><option>Urdideira</option><option>Engomadeira</option></select>
+      </div>
+      <div class="form-group"><label>Fabricante</label><input id="maq-fab" placeholder="Picanol"></div>
+      <div class="form-group"><label>Modelo</label><input id="maq-modelo" placeholder="Omniplus-i Connect-4-P 280"></div>
+      <div class="form-group"><label>Número de Série</label><input id="maq-serie" placeholder="448062"></div>
+      <div class="form-group"><label>Data de Aquisição</label><input id="maq-aq" type="date"></div>
+      <div class="form-group"><label>Status Inicial</label>
+        <select id="maq-status"><option>Ativo</option><option>Em Manutenção</option><option>Parado</option></select>
+      </div>
+      <div class="form-group full"><label>Observações</label><textarea id="maq-obs" placeholder="Informações adicionais sobre a máquina..."></textarea></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-maquina')">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvarMaquina()">Salvar Máquina</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Suprimento (novo) -->
+<div class="modal-overlay" id="modal-suprimento">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-sup-title">Cadastrar Suprimento</div>
+      <button class="modal-close" onclick="closeModal('modal-suprimento')">×</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group"><label>Nome do Suprimento</label><input id="sup-nome" placeholder="Ex: Óleo Mobil Gear 600 XP 150"></div>
+      <div class="form-group"><label>Código Interno</label><input id="sup-cod" placeholder="SUP-001"></div>
+      <div class="form-group"><label>Categoria</label>
+        <select id="sup-cat"><option>Óleos e Lubrificantes</option><option>Peças Mecânicas</option><option>Filtros</option><option>Elétrico/Eletrônico</option><option>Consumíveis</option></select>
+      </div>
+      <div class="form-group"><label>Unidade</label>
+        <select id="sup-un"><option value="L">Litros (L)</option><option value="kg">Quilogramas (kg)</option><option value="un">Unidades (un)</option><option value="m">Metros (m)</option></select>
+      </div>
+      <div class="form-group"><label>Quantidade em Estoque</label><input id="sup-qtd" type="number" min="0" step="0.1" placeholder="0"></div>
+      <div class="form-group"><label>Quantidade Mínima</label><input id="sup-min" type="number" min="0" step="0.1" placeholder="5"></div>
+      <div class="form-group full"><label>Localização no Almoxarifado</label><input id="sup-loc" placeholder="Ex: Prateleira A-3, Gaveta 2"></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-suprimento')">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvarSuprimento()">Salvar Suprimento</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Movimentação de Estoque -->
+<div class="modal-overlay" id="modal-movim">
+  <div class="modal" style="width:460px">
+    <div class="modal-header">
+      <div class="modal-title">Movimentação de Estoque</div>
+      <button class="modal-close" onclick="closeModal('modal-movim')">×</button>
+    </div>
+    <div style="background:var(--bg-input);border-radius:var(--radius-sm);padding:12px 16px;margin-bottom:16px">
+      <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px">Suprimento</div>
+      <div id="movim-sup-nome" style="font-weight:700;font-size:14px"></div>
+      <div id="movim-sup-info" style="font-size:12px;color:var(--text-secondary);margin-top:2px"></div>
+    </div>
+    <div class="form-grid" style="grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:14px">
+      <div class="form-group" style="grid-column:1/-1"><label>Tipo de Movimentação</label>
+        <select id="movim-tipo">
+          <option value="entrada">Entrada (Recebimento)</option>
+          <option value="saida">Saída (Consumo)</option>
+          <option value="ajuste">Ajuste de Inventário</option>
+        </select>
+      </div>
+      <div class="form-group" style="grid-column:1/-1"><label>Quantidade</label>
+        <input id="movim-qtd" type="number" min="0.1" step="0.1" placeholder="0">
+      </div>
+      <div class="form-group" style="grid-column:1/-1"><label>Observação (opcional)</label>
+        <input id="movim-obs" placeholder="Ex: Recebimento NF 12345, Consumo OS #11179...">
+      </div>
+    </div>
+    <div id="movim-preview" style="background:var(--bg-input);border-radius:var(--radius-sm);padding:10px 14px;font-size:13px;margin-bottom:16px;display:none">
+      <span style="color:var(--text-muted)">Estoque atual:</span> <strong id="movim-atual"></strong>
+      <span style="margin:0 6px;color:var(--text-muted)">→</span>
+      <span style="color:var(--text-muted)">Novo estoque:</span> <strong id="movim-novo" style="color:var(--accent-green)"></strong>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-movim')">Cancelar</button>
+      <button class="btn btn-primary" onclick="confirmarMovim()">Confirmar Movimentação</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Confirmar Exclusão Suprimento -->
+<div class="modal-overlay" id="modal-del-sup">
+  <div class="modal" style="width:420px">
+    <div class="modal-header">
+      <div class="modal-title" style="color:var(--accent-red)">Excluir Suprimento</div>
+      <button class="modal-close" onclick="closeModal('modal-del-sup')">×</button>
+    </div>
+    <div style="font-size:14px;color:var(--text-secondary);margin-bottom:20px;line-height:1.6">
+      Tem certeza que deseja excluir <strong id="del-sup-nome" style="color:var(--text-primary)"></strong>?<br>
+      <span style="color:var(--text-muted);font-size:13px">Esta ação não pode ser desfeita.</span>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-del-sup')">Cancelar</button>
+      <button class="btn btn-danger" onclick="confirmarExcluirSuprimento()">Excluir</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Mecânico (add/edit) -->
+<div class="modal-overlay" id="modal-mecanico">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-mec-title">Cadastrar Mecânico</div>
+      <button class="modal-close" onclick="closeModal('modal-mecanico')">×</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group"><label>Nome Completo</label><input id="mec-nome" placeholder="Ex: João Carlos Nunes"></div>
+      <div class="form-group"><label>Função / Especialidade</label><input id="mec-func" placeholder="Mecânico Tecelagem"></div>
+      <div class="form-group"><label>Turno</label>
+        <select id="mec-turno">
+          <option>Manhã (06h-14h)</option><option>Tarde (14h-22h)</option><option>Noite (22h-06h)</option><option>Administrativo</option>
+        </select>
+      </div>
+      <div class="form-group"><label>Contato (Telefone)</label><input id="mec-tel" placeholder="(83) 99999-0000"></div>
+      <div class="form-group"><label>Nível de Permissão</label>
+        <select id="mec-nivel"><option value="tecnico">Técnico</option><option value="supervisor">Supervisor</option><option value="administrador">Administrador</option></select>
+      </div>
+      <div class="form-group"><label>Cor do Avatar</label>
+        <select id="mec-cor"><option value="blue">Azul</option><option value="green">Verde</option><option value="amber">Âmbar</option><option value="purple">Roxo</option></select>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-mecanico')">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvarMecanico()">Salvar Mecânico</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Confirmar Exclusão Mecânico -->
+<div class="modal-overlay" id="modal-del-mec">
+  <div class="modal" style="width:420px">
+    <div class="modal-header">
+      <div class="modal-title" style="color:var(--accent-red)">Excluir Mecânico</div>
+      <button class="modal-close" onclick="closeModal('modal-del-mec')">×</button>
+    </div>
+    <div style="font-size:14px;color:var(--text-secondary);margin-bottom:20px;line-height:1.6">
+      Tem certeza que deseja excluir <strong id="del-mec-nome" style="color:var(--text-primary)"></strong>?<br>
+      <span style="color:var(--text-muted);font-size:13px">Esta ação não pode ser desfeita.</span>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-del-mec')">Cancelar</button>
+      <button class="btn btn-danger" onclick="confirmarExcluirMecanico()">Excluir</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Agendamento -->
+<div class="modal-overlay" id="modal-agend">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Agendar Manutenção</div>
+      <button class="modal-close" onclick="closeModal('modal-agend')">×</button>
+    </div>
+    <div class="form-grid">
+      <div class="form-group"><label>Máquina</label>
+        <select id="sel-maquina-agend"><option value="">Selecione a máquina...</option></select>
+      </div>
+      <div class="form-group"><label>Tipo de Manutenção</label>
+        <select><option>Preventiva</option><option>Corretiva</option><option>Preditiva</option></select>
+      </div>
+      <div class="form-group"><label>Mecânico Responsável</label>
+        <select><option>José Silva</option><option>Carlos Lima</option><option>João Nunes</option><option>Pedro Costa</option><option>Marco Ferreira</option></select>
+      </div>
+      <div class="form-group"><label>Prioridade</label>
+        <select><option>Baixa</option><option>Média</option><option>Alta</option><option>Crítica</option></select>
+      </div>
+      <div class="form-group"><label>Data</label><input type="date"></div>
+      <div class="form-group"><label>Hora</label><input type="time" value="08:00"></div>
+      <div class="form-group full"><label>Descrição do Problema / Serviço</label>
+        <textarea placeholder="Descreva o problema identificado ou o serviço a ser realizado..."></textarea>
+      </div>
+      <div class="form-group full"><label>Suprimentos Necessários</label>
+        <input placeholder="Ex: Óleo Mobil Gear 600 XP 150 (2L), Filtro de Ar...">
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-agend')">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvarAgendamento()">Criar Agendamento</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal OS (Nova OS) -->
+<div class="modal-overlay" id="modal-os">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Abrir Ordem de Serviço</div>
+      <button class="modal-close" onclick="closeModal('modal-os')">×</button>
+    </div>
+    <div style="background:rgba(37,99,235,0.1);border:1px solid rgba(37,99,235,0.25);border-radius:var(--radius-sm);padding:12px 16px;margin-bottom:16px;font-size:13px;color:#93c5fd">
+      Número da OS gerado automaticamente: <strong style="font-family:monospace">#11189</strong>
+    </div>
+    <div class="form-grid">
+      <div class="form-group"><label>Máquina</label>
+        <select id="sel-maquina-os"><option value="">Selecione a máquina...</option></select>
+      </div>
+      <div class="form-group"><label>Tipo</label>
+        <select><option>Corretiva</option><option>Preventiva</option><option>Preditiva</option></select>
+      </div>
+      <div class="form-group"><label>Mecânico</label>
+        <select><option>José Silva</option><option>Carlos Lima</option><option>João Nunes</option><option>Pedro Costa</option></select>
+      </div>
+      <div class="form-group"><label>Prioridade</label>
+        <select><option>Baixa</option><option>Média</option><option>Alta</option><option>Crítica</option></select>
+      </div>
+      <div class="form-group full"><label>Problema / Descrição</label>
+        <textarea placeholder="Descreva detalhadamente o problema ou serviço..."></textarea>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-os')">Cancelar</button>
+      <button class="btn btn-primary">Abrir OS</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Histórico de Manutenções da Máquina -->
+<div class="modal-overlay" id="modal-historico">
+  <div class="modal" style="width:720px;max-width:96vw">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="hist-modal-titulo">Histórico de Manutenções</div>
+        <div id="hist-modal-sub" style="font-size:12px;color:var(--text-muted);margin-top:2px"></div>
+      </div>
+      <button class="modal-close" onclick="closeModal('modal-historico')">×</button>
+    </div>
+
+    <!-- KPIs rápidos -->
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px" id="hist-kpis"></div>
+
+    <!-- Tabs -->
+    <div class="tabs" style="margin-bottom:14px" id="hist-tabs">
+      <div class="tab active" onclick="setHistTab(this,'lista')">Lista de OS</div>
+      <div class="tab" onclick="setHistTab(this,'timeline')">Timeline</div>
+    </div>
+
+    <!-- Lista de OS -->
+    <div id="hist-lista">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>OS</th><th>Tipo</th><th>Mecânico</th><th>Data</th><th>Duração</th><th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="hist-tbody"></tbody>
+        </table>
+      </div>
+      <div id="hist-empty" style="display:none;text-align:center;padding:32px;color:var(--text-muted);font-size:13px">
+        Nenhuma OS registrada para esta máquina.
+      </div>
+    </div>
+
+    <!-- Timeline -->
+    <div id="hist-timeline-view" style="display:none">
+      <div class="timeline" id="hist-timeline-items"></div>
+    </div>
+
+    <div class="form-actions" style="margin-top:8px">
+      <button class="btn btn-outline" onclick="closeModal('modal-historico')">Fechar</button>
+      <button class="btn btn-primary" onclick="abrirOSMaquinaFromHist()">
+        <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
+        Nova OS para esta Máquina
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Detalhes da OS -->
+<div class="modal-overlay" id="modal-detalhes-os">
+  <div class="modal" style="width:680px;max-width:96vw">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="det-os-titulo"></div>
+        <div id="det-os-badges" style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"></div>
+      </div>
+      <button class="modal-close" onclick="closeModal('modal-detalhes-os')">×</button>
+    </div>
+
+    <!-- Info grid -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px" id="det-os-info"></div>
+
+    <!-- Descrição -->
+    <div style="margin-bottom:16px">
+      <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Descrição do Serviço</div>
+      <div id="det-os-desc" style="font-size:13px;color:var(--text-secondary);line-height:1.6;background:var(--bg-input);padding:10px 14px;border-radius:var(--radius-sm)"></div>
+    </div>
+
+    <!-- Checklist (se houver) -->
+    <div id="det-os-checklist-wrap" style="display:none;margin-bottom:16px">
+      <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px">Checklist Executado</div>
+      <div id="det-os-checklist" style="background:var(--bg-input);border-radius:var(--radius-sm);padding:4px 0"></div>
+    </div>
+
+    <!-- Suprimentos utilizados (se houver) -->
+    <div id="det-os-sup-wrap" style="display:none;margin-bottom:16px">
+      <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:8px">Suprimentos Utilizados</div>
+      <div id="det-os-sup-lista" style="background:var(--bg-input);border-radius:var(--radius-sm);padding:4px 12px"></div>
+    </div>
+
+    <!-- Laudo técnico (se houver) -->
+    <div id="det-os-laudo-wrap" style="display:none;margin-bottom:16px">
+      <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:6px">Laudo Técnico</div>
+      <div id="det-os-laudo" style="font-size:13px;color:var(--text-secondary);line-height:1.6;background:var(--bg-input);padding:10px 14px;border-radius:var(--radius-sm);font-style:italic"></div>
+    </div>
+
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="closeModal('modal-detalhes-os')">Fechar</button>
+      <div id="det-os-actions" style="display:flex;gap:8px"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== FIREBASE / DB LAYER ==========
+let db = null;
+let DB_MODE = 'local'; // 'local' | 'firebase'
+const LS_KEY = 'geman_fb_config';
+
+// Live data arrays — populated from Firestore or seeded locally
+let MAQUINAS    = [];
+let SUPRIMENTOS = [];
+let MECANICOS   = [];
+let OS_LIST     = [];
+
+const CHECKLIST = [
+  'Limpeza geral da máquina',
+  'Verificar nível de óleo do circuito (Mobil gear 600 XP 150)',
+  'Verificar nível de óleo da maquineta (Mobil SHC629)',
+  'Verificar nível de óleo da caixa de excêntricos (Mobil gear 600 XP 320)',
+  'Verificar se tem alguma mangueira de estafeta furada',
+  'Limpeza e inspeção de pré-alimentadores',
+  'Limpeza e inspeção de ELSYS',
+  'Limpeza e inspeção de LENO',
+  'Verificar torque de todos os parafusos de fixação M12 dos macais da leva (N-100)',
+  'Inspeção geral da máquina',
+  'Lubrificação geral da máquina',
+];
+
+// ---- Seed data (used when Firestore is empty or in local mode) ----
+const SEED_MAQUINAS = [
+  {id:'Máq. 01',nome:'Tear Omniplus',cat:'Tecido Brim',fab:'Picanol',modelo:'omniplus summum-4-P 360',serie:'406968',aq:'30/10/2018',vel:360,status:'ativo'},
+  {id:'Máq. 02',nome:'Tear Omniplus',cat:'Tecido Brim',fab:'Picanol',modelo:'omniplus summum-4-P 360',serie:'406995',aq:'30/10/2018',vel:360,status:'ativo'},
+  {id:'Máq. 03',nome:'Tear Omniplus-i',cat:'Tecido Lençol',fab:'Picanol',modelo:'Omniplus-i Connect-4-P 280',serie:'448062',aq:'30/05/2024',vel:280,status:'ativo'},
+  {id:'Máq. 04',nome:'Tear Omniplus-i',cat:'Tecido Lençol',fab:'Picanol',modelo:'Omniplus-i Connect-4-P 280',serie:'448065',aq:'30/05/2024',vel:280,status:'ativo'},
+  {id:'Máq. 05',nome:'Tear Omniplus-i',cat:'Tecido Brim',fab:'Picanol',modelo:'Omniplus-i Connect-4-P 360',serie:'443452',aq:'30/05/2023',vel:360,status:'parado'},
+  {id:'Máq. 06',nome:'Tear Omniplus-i',cat:'Tecido Lençol',fab:'Picanol',modelo:'Omniplus-i Connect-4-P 280',serie:'443451',aq:'30/05/2023',vel:280,status:'ativo'},
+  {id:'Máq. 07',nome:'Tear Omniplus-i',cat:'Tecido Lençol',fab:'Picanol',modelo:'Omniplus-i Connect-4-P 280',serie:'448064',aq:'30/05/2024',vel:280,status:'ativo'},
+  {id:'Máq. 08',nome:'Tear Omniplus-i',cat:'Tecido Lençol',fab:'Picanol',modelo:'Omniplus-i Connect-4-P 280',serie:'448063',aq:'30/05/2024',vel:280,status:'ativo'},
+  {id:'Máq. 09',nome:'Tear Omniplus-i',cat:'Tecido Brim',fab:'Picanol',modelo:'Omniplus-i-4-P 360',serie:'427120',aq:'30/11/2021',vel:360,status:'manutencao'},
+  {id:'Máq. 10',nome:'Tear Omniplus-i',cat:'Tecido Brim',fab:'Picanol',modelo:'Omniplus-i-4-P 360',serie:'427121',aq:'30/11/2021',vel:360,status:'ativo'},
+  {id:'Máq. 11',nome:'Tear Omniplus-i',cat:'Tecido Lençol',fab:'Picanol',modelo:'Omniplus-i-4-P 280',serie:'427122',aq:'30/11/2021',vel:280,status:'ativo'},
+  {id:'Máq. 12',nome:'Tear Omniplus-i',cat:'Tecido Lençol',fab:'Picanol',modelo:'Omniplus-i Connect-4-P 280',serie:'443450',aq:'30/05/2023',vel:280,status:'ativo'},
+  {id:'Máq. 13',nome:'Tear Terryplus-i',cat:'Felpudo',fab:'Picanol',modelo:'Terryplus-i Connct-6-R 280',serie:'448060',aq:'30/05/2024',vel:280,status:'ativo'},
+  {id:'Máq. 14',nome:'Tear Terryplus-i',cat:'Felpudo',fab:'Picanol',modelo:'Terryplus-i-6-R 280',serie:'427118',aq:'30/11/2021',vel:280,status:'ativo'},
+  {id:'Máq. 15',nome:'Tear Terryplus-i',cat:'Felpudo',fab:'Picanol',modelo:'Terryplus-i-6-R 280',serie:'427119',aq:'30/11/2021',vel:280,status:'ativo'},
+  {id:'Máq. 16',nome:'Tear Terryplus Summum',cat:'Felpudo',fab:'Picanol',modelo:'Terryplus Summum-6-R 260',serie:'415744',aq:'30/01/2020',vel:260,status:'ativo'},
+  {id:'Máq. 17',nome:'Tear Terryplus-i',cat:'Felpudo',fab:'Picanol',modelo:'Terryplus-i Connct-6-D 280',serie:'448058',aq:'30/05/2024',vel:280,status:'ativo'},
+  {id:'Máq. 18',nome:'Tear Terryplus Summum',cat:'Felpudo',fab:'Picanol',modelo:'Terryplus Summum-6-R 260',serie:'406970',aq:'30/10/2018',vel:260,status:'ativo'},
+  {id:'Máq. 19',nome:'Tear Terryplus-i',cat:'Felpudo',fab:'Picanol',modelo:'Terryplus-i Connct-6-R 280',serie:'448061',aq:'30/05/2024',vel:280,status:'ativo'},
+  {id:'Máq. 20',nome:'Tear Terryplus-i',cat:'Felpudo',fab:'Picanol',modelo:'Terryplus-i-6-R 280',serie:'427117',aq:'30/11/2021',vel:280,status:'ativo'},
+  {id:'Máq. 21',nome:'Tear Terryplus Summum',cat:'Felpudo',fab:'Picanol',modelo:'Terryplus Summum-6-R 260',serie:'415743',aq:'30/01/2020',vel:260,status:'ativo'},
+  {id:'Máq. 22',nome:'Tear Terryplus Summum',cat:'Felpudo',fab:'Picanol',modelo:'Terryplus Summum-6-R 260',serie:'415745',aq:'30/01/2020',vel:260,status:'ativo'},
+  {id:'Máq. 23',nome:'Tear Terryplus-i',cat:'Felpudo',fab:'Picanol',modelo:'Terryplus-i Connct-6-R 280',serie:'448059',aq:'30/05/2024',vel:280,status:'ativo'},
+  {id:'Máq. 24',nome:'Tear Terryplus Summum',cat:'Felpudo',fab:'Picanol',modelo:'Terryplus Summum-6-R 260',serie:'406969',aq:'30/10/2018',vel:260,status:'ativo'},
+  {id:'Máq. 46',nome:'Tear Terryplus-i Jac',cat:'Felpudo Jac',fab:'Picanol',modelo:'Terryplus-i Connct-6-J 280',serie:'443420',aq:'30/05/2023',vel:280,status:'ativo'},
+  {id:'Máq. 47',nome:'Tear Terryplus-i Jac',cat:'Felpudo Jac',fab:'Picanol',modelo:'Terryplus-i Connct-6-J 280',serie:'443419',aq:'30/05/2023',vel:280,status:'ativo'},
+  {id:'Máq. 48',nome:'Tear Terryplus-i Jac',cat:'Felpudo Jac',fab:'Picanol',modelo:'Terryplus-i Connct-6-J 280',serie:'448056',aq:'30/05/2024',vel:280,status:'ativo'},
+  {id:'Máq. 52',nome:'Tear Terryplus-i Jac',cat:'Felpudo Jac',fab:'Picanol',modelo:'Terryplus-i Connct-6-J 280',serie:'443418',aq:'30/05/2023',vel:280,status:'ativo'},
+  {id:'Máq. 53',nome:'Tear Terryplus-i Jac',cat:'Felpudo Jac',fab:'Picanol',modelo:'Terryplus-i Connct-6-J 280',serie:'443417',aq:'30/05/2023',vel:280,status:'ativo'},
+  {id:'Máq. 54',nome:'Tear Terryplus-i Jac',cat:'Felpudo Jac',fab:'Picanol',modelo:'Terryplus-i Connct-6-J 280',serie:'448057',aq:'30/05/2024',vel:280,status:'ativo'}
+];
+const SEED_SUPRIMENTOS = [
+  {cod:'OL-001',nome:'Óleo Mobil Gear 600 XP 150',cat:'Óleos e Lubrificantes',qtd:2,min:10,loc:'Prat. A-1',un:'L'},
+  {cod:'OL-002',nome:'Óleo Mobil SHC 629',cat:'Óleos e Lubrificantes',qtd:3.5,min:8,loc:'Prat. A-1',un:'L'},
+  {cod:'OL-003',nome:'Óleo Mobil Gear 600 XP 320',cat:'Óleos e Lubrificantes',qtd:12,min:5,loc:'Prat. A-2',un:'L'},
+  {cod:'PE-001',nome:'Correia Dentada Picanol 6R',cat:'Peças Mecânicas',qtd:2,min:4,loc:'Est. B-3',un:'un'},
+  {cod:'PE-002',nome:'Rolamento SKF 6205',cat:'Peças Mecânicas',qtd:8,min:6,loc:'Est. B-1',un:'un'},
+  {cod:'PE-003',nome:'Mangueira Estafeta 10mm',cat:'Peças Mecânicas',qtd:15,min:5,loc:'Est. C-2',un:'m'},
+  {cod:'FI-001',nome:'Filtro de Ar C280',cat:'Filtros',qtd:5,min:8,loc:'Prat. D-1',un:'un'},
+  {cod:'FI-002',nome:'Filtro de Óleo Picanol',cat:'Filtros',qtd:10,min:4,loc:'Prat. D-2',un:'un'},
+  {cod:'EL-001',nome:'Fusível 10A Picanol',cat:'Elétrico/Eletrônico',qtd:30,min:10,loc:'Gav. E-1',un:'un'},
+  {cod:'EL-002',nome:'Sensor Indutivo 12mm',cat:'Elétrico/Eletrônico',qtd:4,min:2,loc:'Gav. E-3',un:'un'},
+];
+const SEED_MECANICOS = [
+  {nome:'José Silva',func:'Mecânico Tecelagem Sr.',turno:'Manhã',tel:'(83) 99812-3456',nivel:'supervisor',os:18,mttr:3.8,av:'JS',cor:'blue'},
+  {nome:'Carlos Lima',func:'Mecânico Tecelagem',turno:'Tarde',tel:'(83) 99765-4321',nivel:'tecnico',os:14,mttr:4.5,av:'CL',cor:'green'},
+  {nome:'João Nunes',func:'Mecânico Tecelagem',turno:'Manhã',tel:'(83) 99823-9988',nivel:'tecnico',os:12,mttr:4.1,av:'JN',cor:'amber'},
+  {nome:'Pedro Costa',func:'Mecânico Eletricista',turno:'Noite',tel:'(83) 99911-7722',nivel:'tecnico',os:9,mttr:5.2,av:'PC',cor:'purple'},
+  {nome:'Marco Ferreira',func:'Supervisor de Manutenção',turno:'Adm.',tel:'(83) 99877-5533',nivel:'administrador',os:6,mttr:2.9,av:'MF',cor:'blue'},
+];
+const SEED_OS = [
+  {id:'#11179',maq:'Máq. 53 — Terryplus-i Jac',tipo:'preventiva',mecanico:'João Nunes',data:'25/03/2025 08:00',prior:'media',status:'exec',desc:'Manutenção preventiva completa conforme checklist padrão'},
+  {id:'#11180',maq:'Máq. 14 — Terryplus-i',tipo:'preventiva',mecanico:'José Silva',data:'22/03/2025 14:00',prior:'alta',status:'pendente',desc:'Preventiva atrasada — verificar correia e óleo'},
+  {id:'#11181',maq:'Máq. 05 — Omniplus-i Brim',tipo:'corretiva',mecanico:'Carlos Lima',data:'25/03/2025 11:30',prior:'critica',status:'exec',desc:'Máquina parou durante operação — barulho no cabeçote'},
+  {id:'#11182',maq:'Máq. 46 — Terryplus-i Jac',tipo:'preventiva',mecanico:'João Nunes',data:'26/03/2025 08:00',prior:'baixa',status:'pendente',desc:'Preventiva trimestral programada'},
+  {id:'#11183',maq:'Máq. 09 — Omniplus-i Brim',tipo:'preditiva',mecanico:'Marco Ferreira',data:'24/03/2025 09:00',prior:'media',status:'exec',desc:'Análise de vibração e temperatura no sistema de acionamento'},
+  {id:'#11177',maq:'Máq. 16 — Terryplus Summum',tipo:'preventiva',mecanico:'Carlos Lima',data:'23/03/2025 08:00',prior:'baixa',status:'concluido',desc:'Preventiva geral realizada com sucesso. Troca de óleo e filtros.'},
+  {id:'#11176',maq:'Máq. 01 — Omniplus Brim',tipo:'corretiva',mecanico:'Pedro Costa',data:'21/03/2025 16:00',prior:'alta',status:'concluido',desc:'Falha elétrica no quadro de comando — troca de fusível e sensor'},
+];
+
+// ---- DB CRUD helpers ----
+// Each returns a Promise. In local mode, they update the in-memory array directly.
+
+function setLoadingProgress(pct, msg) {
+  const bar = document.getElementById('db-loading-bar');
+  const msgEl = document.getElementById('db-loading-msg');
+  if(bar) bar.style.width = pct + '%';
+  if(msgEl && msg) msgEl.textContent = msg;
+}
+
+function hideLoading() {
+  const el = document.getElementById('db-loading');
+  if(el) { el.style.opacity='0'; el.style.transition='opacity .4s'; setTimeout(()=>el.style.display='none',400); }
+}
+
+// ---- Firebase connection ----
+async function conectarFirebase() {
+  const cfg = {
+    apiKey:            document.getElementById('fb-apiKey').value.trim(),
+    authDomain:        document.getElementById('fb-authDomain').value.trim(),
+    projectId:         document.getElementById('fb-projectId').value.trim(),
+    storageBucket:     document.getElementById('fb-storageBucket').value.trim(),
+    messagingSenderId: document.getElementById('fb-messagingSenderId').value.trim(),
+    appId:             document.getElementById('fb-appId').value.trim(),
+  };
+  if(!cfg.apiKey || !cfg.projectId) {
+    mostrarStatusConexao('error','Preencha ao menos API Key e Project ID.');
+    return;
+  }
+  mostrarStatusConexao('loading','Conectando...');
+  try {
+    if(firebase.apps.length) firebase.apps.forEach(a=>a.delete());
+    firebase.initializeApp(cfg);
+    db = firebase.firestore();
+    // Test connection
+    await db.collection('_ping').doc('test').set({t: Date.now()});
+    localStorage.setItem(LS_KEY, JSON.stringify(cfg));
+    DB_MODE = 'firebase';
+    mostrarStatusConexao('success','✓ Conectado com sucesso! Carregando dados...');
+    setTimeout(async () => {
+      closeModal('modal-db-config');
+      document.getElementById('db-config-notice').style.display = 'none';
+      await carregarDados();
+      renderizarTudo();
+      showToast('Firebase conectado! Dados sincronizados.');
+    }, 1200);
+  } catch(e) {
+    mostrarStatusConexao('error','Erro: ' + e.message);
+  }
+}
+
+function mostrarStatusConexao(tipo, msg) {
+  const el = document.getElementById('fb-connect-status');
+  if(!el) return;
+  el.style.display = 'block';
+  const styles = {
+    loading: 'background:rgba(37,99,235,.15);border:1px solid rgba(37,99,235,.3);color:#93c5fd',
+    success: 'background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.3);color:#6ee7b7',
+    error:   'background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.3);color:#fca5a5',
+  };
+  el.style.cssText += ';'+styles[tipo];
+  el.textContent = msg;
+}
+
+function abrirConfigDB() {
+  const saved = localStorage.getItem(LS_KEY);
+  if(saved) {
+    const cfg = JSON.parse(saved);
+    document.getElementById('fb-apiKey').value            = cfg.apiKey||'';
+    document.getElementById('fb-authDomain').value        = cfg.authDomain||'';
+    document.getElementById('fb-projectId').value         = cfg.projectId||'';
+    document.getElementById('fb-storageBucket').value     = cfg.storageBucket||'';
+    document.getElementById('fb-messagingSenderId').value = cfg.messagingSenderId||'';
+    document.getElementById('fb-appId').value             = cfg.appId||'';
+  }
+  openModal('modal-db-config');
+}
+
+// ---- Load all collections ----
+async function carregarDados() {
+  if(DB_MODE === 'firebase' && db) {
+    setLoadingProgress(20, 'Carregando máquinas...');
+    const snapMaq = await db.collection('maquinas').orderBy('id').get();
+    MAQUINAS = snapMaq.empty
+      ? await seedCollection('maquinas', SEED_MAQUINAS)
+      : snapMaq.docs.map(d => ({...d.data(), _docId: d.id}));
+
+    setLoadingProgress(40, 'Carregando suprimentos...');
+    const snapSup = await db.collection('suprimentos').orderBy('cod').get();
+    SUPRIMENTOS = snapSup.empty
+      ? await seedCollection('suprimentos', SEED_SUPRIMENTOS)
+      : snapSup.docs.map(d => ({...d.data(), _docId: d.id}));
+
+    setLoadingProgress(60, 'Carregando mecânicos...');
+    const snapMec = await db.collection('mecanicos').orderBy('nome').get();
+    MECANICOS = snapMec.empty
+      ? await seedCollection('mecanicos', SEED_MECANICOS)
+      : snapMec.docs.map(d => ({...d.data(), _docId: d.id}));
+
+    setLoadingProgress(80, 'Carregando ordens de serviço...');
+    const snapOS = await db.collection('ordens_servico').orderBy('id').get();
+    OS_LIST = snapOS.empty
+      ? await seedCollection('ordens_servico', SEED_OS)
+      : snapOS.docs.map(d => ({...d.data(), _docId: d.id}));
+
+    setLoadingProgress(100, 'Pronto!');
+
+    // Setup real-time listeners
+    configurarListeners();
+  } else {
+    // Local mode — use seed data
+    MAQUINAS    = SEED_MAQUINAS.map(m => ({...m}));
+    SUPRIMENTOS = SEED_SUPRIMENTOS.map(s => ({...s}));
+    MECANICOS   = SEED_MECANICOS.map(m => ({...m}));
+    OS_LIST     = SEED_OS.map(o => ({...o}));
+    setLoadingProgress(100, 'Modo local ativo');
+  }
+}
+
+async function seedCollection(col, data) {
+  const batch = db.batch();
+  data.forEach(item => {
+    const ref = db.collection(col).doc();
+    batch.set(ref, item);
+  });
+  await batch.commit();
+  const snap = await db.collection(col).get();
+  return snap.docs.map(d => ({...d.data(), _docId: d.id}));
+}
+
+// ---- Real-time listeners ----
+function configurarListeners() {
+  db.collection('maquinas').onSnapshot(snap => {
+    MAQUINAS = snap.docs.map(d => ({...d.data(), _docId: d.id}));
+    renderMaquinas(); updateSupplyStats(); populateMaqSelect();
+  });
+  db.collection('suprimentos').onSnapshot(snap => {
+    SUPRIMENTOS = snap.docs.map(d => ({...d.data(), _docId: d.id}));
+    renderSuprimentos(); updateSupplyStats(); populateExecSupSelect();
+  });
+  db.collection('mecanicos').onSnapshot(snap => {
+    MECANICOS = snap.docs.map(d => ({...d.data(), _docId: d.id}));
+    renderMecanicos();
+  });
+  db.collection('ordens_servico').onSnapshot(snap => {
+    OS_LIST = snap.docs.map(d => ({...d.data(), _docId: d.id}));
+    renderOS(); renderOSExecucao(); renderRelatorio();
+    gerarNotificacoes(); atualizarBadgeSidebar();
+  });
+}
+
+// ---- DB write helpers ----
+async function dbSalvar(col, item) {
+  if(DB_MODE === 'firebase' && db) {
+    if(item._docId) {
+      const {_docId, ...data} = item;
+      await db.collection(col).doc(_docId).set(data);
+    } else {
+      const ref = await db.collection(col).add(item);
+      item._docId = ref.id;
+    }
+  }
+  // In local mode, the caller already mutated the array
+}
+
+async function dbAtualizar(col, docId, dados) {
+  if(DB_MODE === 'firebase' && db && docId) {
+    await db.collection(col).doc(docId).update(dados);
+  }
+}
+
+async function dbExcluir(col, docId) {
+  if(DB_MODE === 'firebase' && db && docId) {
+    await db.collection(col).doc(docId).delete();
+  }
+}
+
+// ---- Indicator in topbar ----
+function atualizarIndicadorDB() {
+  let ind = document.getElementById('db-indicator');
+  if(!ind) {
+    ind = document.createElement('div');
+    ind.id = 'db-indicator';
+    ind.style.cssText = 'display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;padding:4px 10px;border-radius:6px;cursor:pointer;border:1px solid transparent';
+    ind.onclick = abrirConfigDB;
+    const tr = document.querySelector('.topbar-right');
+    if(tr) tr.prepend(ind);
+  }
+  if(DB_MODE === 'firebase') {
+    ind.style.background = 'rgba(16,185,129,.12)';
+    ind.style.borderColor = 'rgba(16,185,129,.3)';
+    ind.style.color = '#6ee7b7';
+    ind.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:#10b981;display:inline-block"></span> Firestore`;
+  } else {
+    ind.style.background = 'rgba(245,158,11,.1)';
+    ind.style.borderColor = 'rgba(245,158,11,.3)';
+    ind.style.color = '#fcd34d';
+    ind.innerHTML = `<span style="width:7px;height:7px;border-radius:50%;background:#f59e0b;display:inline-block"></span> Local`;
+  }
+}
+
+// ---- App boot ----
+async function iniciarApp() {
+  setLoadingProgress(5, 'Iniciando GEMAN...');
+  const saved = localStorage.getItem(LS_KEY);
+  if(saved) {
+    try {
+      const cfg = JSON.parse(saved);
+      setLoadingProgress(10, 'Restaurando conexão Firebase...');
+      if(firebase.apps.length === 0) firebase.initializeApp(cfg);
+      db = firebase.firestore();
+      await db.collection('_ping').doc('test').set({t: Date.now()});
+      DB_MODE = 'firebase';
+      setLoadingProgress(15, 'Conectado! Carregando dados...');
+    } catch(e) {
+      console.warn('Firebase restore failed, switching to local mode:', e);
+      DB_MODE = 'local';
+    }
+  }
+  await carregarDados();
+  renderizarTudo();
+  atualizarIndicadorDB();
+  hideLoading();
+  if(DB_MODE === 'local') {
+    setTimeout(() => {
+      document.getElementById('db-config-notice').style.display = 'flex';
+    }, 800);
+  }
+}
+
+function renderizarTudo() {
+  renderMaquinas();
+  renderSuprimentos();
+  renderMecanicos();
+  renderOS();
+  renderOSExecucao();
+  renderChecklist();
+  renderRelatorio();
+  populateMaqSelect();
+  updateSupplyStats();
+  populateExecSupSelect();
+  gerarNotificacoes();
+  atualizarBadgeSidebar();
+  setTimeout(initCharts, 100);
+}
+
+// ========== RENDER FUNCTIONS ==========
+function statusBadge(s) {
+  const m = {ativo:'badge-active|Ativo',manutencao:'badge-manut|Em Manutenção',parado:'badge-parado|Parado'};
+  const parts = (m[s]||'badge-pendente|Indefinido').split('|');
+  return `<span class="badge ${parts[0]}">${parts[1]}</span>`;
+}
+function statusOSBadge(s) {
+  const m = {pendente:'badge-pendente|Pendente',exec:'badge-exec|Em Execução',concluido:'badge-concluido|Concluído',cancelado:'badge-cancelado|Cancelado'};
+  const parts = (m[s]||'badge-pendente|Indefinido').split('|');
+  return `<span class="badge ${parts[0]}">${parts[1]}</span>`;
+}
+function tipoBadge(t) {
+  return `<span class="badge badge-${t}">${t.charAt(0).toUpperCase()+t.slice(1)}</span>`;
+}
+function priorBadge(p) {
+  return `<span class="badge badge-${p}">${p.charAt(0).toUpperCase()+p.slice(1)}</span>`;
+}
+
+function renderMaquinas() {
+  const tbody = document.getElementById('tbody-maquinas');
+  tbody.innerHTML = MAQUINAS.map((m, idx) => `
+    <tr>
+      <td class="primary"><span class="table-code">${m.id}</span></td>
+      <td class="primary">${m.nome}</td>
+      <td>${m.cat}</td>
+      <td>${m.fab}</td>
+      <td><span class="table-code">${m.serie}</span></td>
+      <td>${m.aq}</td>
+      <td>${m.vel} RPM</td>
+      <td>${statusBadge(m.status)}</td>
+      <td>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-outline" style="font-size:11px;padding:4px 8px" onclick="abrirOSMaquina(${idx})">OS</button>
+          <button class="btn btn-outline" style="font-size:11px;padding:4px 8px" onclick="abrirHistoricoMaquina(${idx})">Histórico</button>
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+// ---- Histórico de Manutenções por Máquina ----
+let _histMaqIdx = null;
+
+function abrirHistoricoMaquina(idx) {
+  _histMaqIdx = idx;
+  const maq = MAQUINAS[idx];
+
+  // Filter OS_LIST by machine id (match beginning of maq field)
+  const osMatch = OS_LIST.filter(os => os.maq.startsWith(maq.id));
+
+  // Header
+  document.getElementById('hist-modal-titulo').textContent = `Histórico — ${maq.id}`;
+  document.getElementById('hist-modal-sub').textContent =
+    `${maq.nome} · ${maq.cat} · Série: ${maq.serie} · Aquisição: ${maq.aq}`;
+
+  // KPIs
+  const total      = osMatch.length;
+  const concluidas = osMatch.filter(o => o.status === 'concluido').length;
+  const corretivas = osMatch.filter(o => o.tipo === 'corretiva').length;
+  const durTotal   = osMatch.reduce((acc, o) => acc + (o._duracao || 0), 0);
+  const durHoras   = durTotal ? (durTotal / 3600).toFixed(1) + 'h' : '—';
+
+  document.getElementById('hist-kpis').innerHTML = `
+    <div style="background:var(--bg-input);border-radius:var(--radius-sm);padding:12px;text-align:center">
+      <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Total de OS</div>
+      <div style="font-family:var(--font-cond);font-size:24px;font-weight:700;color:var(--accent-blue-hover)">${total}</div>
+    </div>
+    <div style="background:var(--bg-input);border-radius:var(--radius-sm);padding:12px;text-align:center">
+      <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Concluídas</div>
+      <div style="font-family:var(--font-cond);font-size:24px;font-weight:700;color:var(--accent-green)">${concluidas}</div>
+    </div>
+    <div style="background:var(--bg-input);border-radius:var(--radius-sm);padding:12px;text-align:center">
+      <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Corretivas</div>
+      <div style="font-family:var(--font-cond);font-size:24px;font-weight:700;color:var(--accent-red)">${corretivas}</div>
+    </div>
+    <div style="background:var(--bg-input);border-radius:var(--radius-sm);padding:12px;text-align:center">
+      <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">Tempo Total</div>
+      <div style="font-family:var(--font-cond);font-size:24px;font-weight:700;color:var(--accent-amber)">${durHoras}</div>
+    </div>`;
+
+  // Table
+  if(total === 0) {
+    document.getElementById('hist-tbody').innerHTML = '';
+    document.getElementById('hist-empty').style.display = 'block';
+    document.querySelector('#hist-lista .table-wrap').style.display = 'none';
+  } else {
+    document.getElementById('hist-empty').style.display = 'none';
+    document.querySelector('#hist-lista .table-wrap').style.display = '';
+    document.getElementById('hist-tbody').innerHTML = osMatch.map(os => {
+      const dur = os._duracao ? (os._duracao / 3600).toFixed(1) + 'h' : '—';
+      return `
+      <tr>
+        <td><span class="table-code">${os.id}</span></td>
+        <td>${tipoBadge(os.tipo)}</td>
+        <td>${os.mecanico}</td>
+        <td>${os.data}</td>
+        <td>${dur}</td>
+        <td>${statusOSBadge(os.status)}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  // Timeline
+  const tipoColor = {preventiva:'blue', corretiva:'red', preditiva:'amber'};
+  document.getElementById('hist-timeline-items').innerHTML = osMatch.length
+    ? osMatch.map(os => `
+        <div class="timeline-item">
+          <div class="timeline-dot ${tipoColor[os.tipo]||'blue'}"></div>
+          <div class="timeline-time">${os.data} · ${os.id}</div>
+          <div class="timeline-text">
+            <strong>${os.mecanico}</strong> · ${tipoBadge(os.tipo)} ${priorBadge(os.prior)} ${statusOSBadge(os.status)}<br>
+            <span style="font-size:12px;color:var(--text-muted);margin-top:3px;display:block">${os.desc}</span>
+            ${os._laudo ? `<span style="font-size:12px;color:var(--text-secondary);font-style:italic;display:block;margin-top:2px">Laudo: ${os._laudo}</span>` : ''}
+          </div>
+        </div>`).join('')
+    : `<div style="color:var(--text-muted);font-size:13px;padding:16px 0">Nenhum registro encontrado.</div>`;
+
+  // Reset to first tab
+  setHistTab(document.querySelector('#hist-tabs .tab'), 'lista');
+
+  openModal('modal-historico');
+}
+
+function setHistTab(el, tab) {
+  document.querySelectorAll('#hist-tabs .tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('hist-lista').style.display          = tab === 'lista' ? '' : 'none';
+  document.getElementById('hist-timeline-view').style.display  = tab === 'timeline' ? '' : 'none';
+}
+
+function abrirOSMaquina(idx) {
+  const maq = MAQUINAS[idx];
+  // Pre-select the machine in the agend modal
+  const sel = document.getElementById('sel-maquina-agend');
+  if(sel) {
+    const opt = [...sel.options].find(o => o.value === maq.id);
+    if(opt) sel.value = maq.id;
+  }
+  openModal('modal-agend');
+}
+
+function abrirOSMaquinaFromHist() {
+  closeModal('modal-historico');
+  if(_histMaqIdx !== null) abrirOSMaquina(_histMaqIdx);
+}
+
+function renderSuprimentos() {
+  const tbody = document.getElementById('tbody-suprimentos');
+  tbody.innerHTML = SUPRIMENTOS.map((s, idx) => {
+    const pct = Math.round((s.qtd / s.min) * 100);
+    const isCrit = pct < 30;
+    const isLow = pct < 60;
+    const color = isCrit ? 'var(--accent-red)' : isLow ? 'var(--accent-amber)' : 'var(--accent-green)';
+    const barClass = isCrit ? 'progress-red' : isLow ? 'progress-amber' : 'progress-green';
+    const barPct = Math.min(pct, 100);
+    return `
+    <tr>
+      <td><span class="table-code">${s.cod}</span></td>
+      <td class="primary">${s.nome}${isCrit?` <span class="badge badge-estoque">CRÍTICO</span>`:''}</td>
+      <td>${s.cat}</td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="progress-bar" style="width:80px"><div class="progress-fill ${barClass}" style="width:${barPct}%"></div></div>
+          <span style="color:${color};font-weight:700;font-size:13px">${s.qtd} ${s.un}</span>
+        </div>
+      </td>
+      <td>${s.min} ${s.un}</td>
+      <td>${s.loc}</td>
+      <td>${isCrit?`<span class="badge badge-parado">Crítico</span>`:isLow?`<span class="badge badge-manut">Baixo</span>`:`<span class="badge badge-active">OK</span>`}</td>
+      <td>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-outline" style="font-size:11px;padding:4px 8px" onclick="abrirEditarSuprimento(${idx})">Editar</button>
+          <button class="btn btn-outline" style="font-size:11px;padding:4px 8px" onclick="abrirMovim(${idx})">Movim.</button>
+          <button class="btn btn-danger" style="font-size:11px;padding:4px 8px" onclick="abrirExcluirSuprimento(${idx})">✕</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function renderMecanicos() {
+  const grid = document.getElementById('grid-mecanicos');
+  const corMap = {blue:'mec-av-blue',green:'mec-av-green',amber:'mec-av-amber',purple:'mec-av-purple'};
+  const nivelBadge = {administrador:'badge-adm|Administrador',supervisor:'badge-sup|Supervisor',tecnico:'badge-tec|Técnico'};
+  grid.innerHTML = MECANICOS.map((m, idx) => {
+    const parts = (nivelBadge[m.nivel]||'badge-tec|Técnico').split('|');
+    const [nc,nt] = parts;
+    return `
+    <div class="mec-card">
+      <div class="flex-between" style="margin-bottom:12px">
+        <div class="flex-center gap-12">
+          <div class="mec-avatar ${corMap[m.cor]||'mec-av-blue'}">${m.av}</div>
+          <div>
+            <div style="font-weight:700;font-size:14px">${m.nome}</div>
+            <div style="font-size:12px;color:var(--text-muted)">${m.func}</div>
+            <span class="badge ${nc}" style="margin-top:4px;display:inline-flex">${nt}</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;align-self:flex-start">
+          <button class="btn btn-outline" style="padding:5px 8px;font-size:11px" onclick="abrirEditarMecanico(${idx})" title="Editar">
+            <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zm2.92 1.42L14.06 10.5l1.44 1.44-8.14 8.17H5.92v-1.44zM20.71 5.63l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83a1 1 0 000-1.41z"/></svg>
+          </button>
+          <button class="btn btn-danger" style="padding:5px 8px;font-size:11px" onclick="abrirExcluirMecanico(${idx})" title="Excluir">
+            <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zm2.46-7.12l1.41-1.41L12 12.59l2.12-2.12 1.41 1.41L13.41 14l2.12 2.12-1.41 1.41L12 15.41l-2.12 2.12-1.41-1.41L10.59 14l-2.13-2.12zM15.5 4l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="divider" style="margin:8px 0"></div>
+      <div style="font-size:12px;color:var(--text-muted);display:flex;flex-direction:column;gap:4px">
+        <div>⏰ Turno: <span style="color:var(--text-secondary)">${m.turno}</span></div>
+        <div>📞 <span style="color:var(--text-secondary)">${m.tel}</span></div>
+      </div>
+      <div class="kpi-row">
+        <div class="kpi-mini"><div class="kpi-mini-val" style="color:var(--accent-blue-hover)">${m.os}</div><div class="kpi-mini-lbl">OS/mês</div></div>
+        <div class="kpi-mini"><div class="kpi-mini-val" style="color:var(--accent-green)">${m.mttr}h</div><div class="kpi-mini-lbl">MTTR</div></div>
+        <div class="kpi-mini"><div class="kpi-mini-val" style="color:var(--accent-amber)">98%</div><div class="kpi-mini-lbl">Efic.</div></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderOS() {
+  const lista = document.getElementById('lista-os');
+  lista.innerHTML = OS_LIST.map((os, idx) => `
+    <div class="os-card">
+      <div class="os-header">
+        <span class="os-id">${os.id}</span>
+        <div style="display:flex;gap:6px;align-items:center">
+          ${tipoBadge(os.tipo)}
+          ${priorBadge(os.prior)}
+          ${statusOSBadge(os.status)}
+        </div>
+      </div>
+      <div class="os-machine">${os.maq}</div>
+      <div class="os-desc">${os.desc}</div>
+      <div class="os-footer">
+        <div class="os-meta">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08s5.97 1.09 6 3.08c-1.29 1.94-3.5 3.22-6 3.22z"/></svg>
+          ${os.mecanico}
+        </div>
+        <div class="os-meta">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-2 .89-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.11-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z"/></svg>
+          ${os.data}
+        </div>
+        <div style="display:flex;gap:6px">
+          ${os.status==='exec'    ? `<button class="btn btn-success" style="font-size:11px;padding:5px 10px" onclick="showPage('execucao',null);setTimeout(()=>selecionarOS('${os.id}'),200)">Executar</button>` : ''}
+          ${os.status==='pendente'? `<button class="btn btn-primary"  style="font-size:11px;padding:5px 10px" onclick="showPage('execucao',null);setTimeout(()=>selecionarOS('${os.id}'),200)">Iniciar</button>` : ''}
+          <button class="btn btn-outline" style="font-size:11px;padding:5px 10px" onclick="abrirDetalhesOS('${os.id}')">Detalhes</button>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ---- Detalhes da OS ----
+function abrirDetalhesOS(osId) {
+  const os = OS_LIST.find(o => o.id === osId);
+  if(!os) return;
+
+  // Title + badges
+  document.getElementById('det-os-titulo').textContent = `Ordem de Serviço ${os.id}`;
+  document.getElementById('det-os-badges').innerHTML =
+    `${tipoBadge(os.tipo)} ${priorBadge(os.prior)} ${statusOSBadge(os.status)}`;
+
+  // Info grid cards
+  const dur = os._duracao ? (os._duracao / 3600).toFixed(1) + 'h' : '—';
+  const infos = [
+    { label: 'Máquina',    value: os.maq },
+    { label: 'Mecânico',   value: os.mecanico },
+    { label: 'Data / Hora',value: os.data },
+    { label: 'Duração',    value: dur },
+  ];
+  document.getElementById('det-os-info').innerHTML = infos.map(i => `
+    <div style="background:var(--bg-input);border-radius:var(--radius-sm);padding:10px 14px">
+      <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:.07em;margin-bottom:3px">${i.label}</div>
+      <div style="font-size:13px;font-weight:600;color:var(--text-primary)">${i.value}</div>
+    </div>`).join('');
+
+  // Descrição
+  document.getElementById('det-os-desc').textContent = os.desc;
+
+  // Checklist
+  if(os._checklist && os._checklist.some(v => v)) {
+    document.getElementById('det-os-checklist-wrap').style.display = 'block';
+    document.getElementById('det-os-checklist').innerHTML = CHECKLIST.map((item, i) => {
+      const val = os._checklist[i] || '—';
+      const color = val === 'OK' ? 'var(--accent-green)' : val === 'LD' ? 'var(--accent-amber)' : val === 'OBS' ? 'var(--accent-red)' : 'var(--text-muted)';
+      return `<div style="display:flex;align-items:center;gap:10px;padding:7px 12px;border-bottom:1px solid var(--border)">
+        <span style="font-family:monospace;font-size:11px;font-weight:700;color:${color};min-width:28px">${val}</span>
+        <span style="font-size:12px;color:var(--text-secondary)">${item}</span>
+      </div>`;
+    }).join('');
+  } else {
+    document.getElementById('det-os-checklist-wrap').style.display = 'none';
+  }
+
+  // Suprimentos utilizados
+  if(os._suprimentos && os._suprimentos.length) {
+    document.getElementById('det-os-sup-wrap').style.display = 'block';
+    document.getElementById('det-os-sup-lista').innerHTML = os._suprimentos.map(s =>
+      `<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px">
+        <span style="color:var(--text-primary);font-weight:500">${s.nome}</span>
+        <span style="color:var(--text-muted)">${s.qtd} ${s.un}</span>
+      </div>`).join('');
+  } else {
+    document.getElementById('det-os-sup-wrap').style.display = 'none';
+  }
+
+  // Laudo técnico
+  if(os._laudo && os._laudo.trim()) {
+    document.getElementById('det-os-laudo-wrap').style.display = 'block';
+    document.getElementById('det-os-laudo').textContent = os._laudo;
+  } else {
+    document.getElementById('det-os-laudo-wrap').style.display = 'none';
+  }
+
+  // Contextual action buttons
+  let actions = '';
+  if(os.status === 'pendente') {
+    actions = `<button class="btn btn-primary" onclick="closeModal('modal-detalhes-os');showPage('execucao',null);setTimeout(()=>selecionarOS('${os.id}'),200)">Iniciar OS</button>`;
+  } else if(os.status === 'exec') {
+    actions = `<button class="btn btn-success" onclick="closeModal('modal-detalhes-os');showPage('execucao',null);setTimeout(()=>selecionarOS('${os.id}'),200)">Abrir Execução</button>`;
+  } else if(os.status === 'concluido') {
+    actions = `<button class="btn btn-outline" onclick="closeModal('modal-detalhes-os');exportarPDFOS('${os.id}')">
+      <svg viewBox="0 0 24 24" fill="currentColor" width="13" height="13"><path d="M19 3H5c-1.1 0-2 .9-2 2v14l4-4h12c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2z"/></svg>
+      Exportar Laudo
+    </button>`;
+  }
+  document.getElementById('det-os-actions').innerHTML = actions;
+
+  openModal('modal-detalhes-os');
+}
+
+function renderOSExecucao() {
+  const el = document.getElementById('os-execucao-list');
+  const exec = OS_LIST.filter(o => o.status === 'exec');
+  if(!exec.length) {
+    el.innerHTML = `<div style="text-align:center;padding:24px;color:var(--text-muted);font-size:13px">Nenhuma OS em execução no momento.</div>`;
+    return;
+  }
+  el.innerHTML = exec.map((os, i) => {
+    const isActive = _osAtiva && _osAtiva.id === os.id;
+    return `
+    <div class="os-card" onclick="selecionarOS('${os.id}')" style="${isActive ? 'border-color:var(--accent-blue);background:var(--bg-card-hover)' : ''}">
+      <div class="os-header">
+        <span class="os-id">${os.id}</span>
+        <div style="display:flex;gap:6px;align-items:center">
+          ${tipoBadge(os.tipo)}
+          ${priorBadge(os.prior)}
+        </div>
+      </div>
+      <div class="os-machine" style="font-size:13px">${os.maq}</div>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:4px">${os.mecanico} · ${os.data}</div>
+      ${isActive ? `<div style="font-size:11px;color:var(--accent-blue);margin-top:6px;font-weight:600">▶ Aberta no painel</div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function renderChecklist() {
+  const el = document.getElementById('checklist-items');
+  if(!el) return;
+  el.innerHTML = CHECKLIST.map((item, i) => `
+    <div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">
+      <select data-cl="${i}" style="width:90px;padding:4px 6px;font-size:12px" onchange="atualizarProgressoChecklist()">
+        <option value="">—</option>
+        <option value="OK">OK</option>
+        <option value="NSP">NSP</option>
+        <option value="LD">LD</option>
+        <option value="OBS">OBS</option>
+      </select>
+      <span style="font-size:13px;color:var(--text-secondary);flex:1">${item}</span>
+    </div>
+  `).join('');
+  atualizarProgressoChecklist();
+}
+
+function atualizarProgressoChecklist() {
+  const sels = document.querySelectorAll('#checklist-items select');
+  const total = sels.length;
+  const preenchidos = [...sels].filter(s => s.value !== '').length;
+  const prog = document.getElementById('exec-checklist-prog');
+  if(prog) prog.textContent = `(${preenchidos}/${total} itens)`;
+}
+
+function renderRelatorio() {
+  const tbody = document.getElementById('tbody-relatorio');
+  if(!tbody) return;
+  tbody.innerHTML = OS_LIST.map(os => `
+    <tr>
+      <td><span class="table-code">${os.id}</span></td>
+      <td class="primary">${os.maq}</td>
+      <td>${tipoBadge(os.tipo)}</td>
+      <td>${os.mecanico}</td>
+      <td>${os.data}</td>
+      <td>${( (os.id.replace(/\D/g,'')*1.3 % 5 + 1).toFixed(1) )}h</td>
+      <td style="font-size:12px">2 itens</td>
+      <td>${statusOSBadge(os.status)}</td>
+    </tr>
+  `).join('');
+}
+
+function populateMaqSelect() {
+  ['sel-maquina-agend','sel-maquina-os'].forEach(selId => {
+    const sel = document.getElementById(selId);
+    if(!sel) return;
+    sel.innerHTML = '<option value="">Selecione a máquina...</option>';
+    MAQUINAS.forEach(m => {
+      const opt = document.createElement('option');
+      opt.value = m.id;
+      opt.textContent = `${m.id} — ${m.nome} (${m.cat})`;
+      sel.appendChild(opt);
+    });
+  });
+}
+
+function updateSupplyStats() {
+  const crit = SUPRIMENTOS.filter(s => (s.qtd/s.min)*100 < 30).length;
+  const low  = SUPRIMENTOS.filter(s => { const p=(s.qtd/s.min)*100; return p>=30&&p<60; }).length;
+  const ok   = SUPRIMENTOS.filter(s => (s.qtd/s.min)*100 >= 60).length;
+  const statsEl = document.querySelectorAll('#page-suprimentos .stat-value');
+  if(statsEl.length>=4){
+    statsEl[0].textContent = SUPRIMENTOS.length;
+    statsEl[1].textContent = crit;
+    statsEl[2].textContent = low;
+    statsEl[3].textContent = ok;
+  }
+}
+
+
+
+// ========== CHARTS ==========
+let chartsInit = false;
+function initCharts() {
+  if(chartsInit) return;
+  chartsInit = true;
+  const defaults = {
+    color: '#94a3b8',
+    borderColor: 'rgba(255,255,255,0.05)',
+    gridColor: 'rgba(255,255,255,0.05)'
+  };
+
+  // Tipos de manutenção
+  new Chart(document.getElementById('chartTipos'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Preventiva','Corretiva','Preditiva'],
+      datasets: [{
+        data: [24, 13, 4],
+        backgroundColor: ['#2563eb','#ef4444','#8b5cf6'],
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'right', labels: { color: '#94a3b8', font: { size: 12 } } } }
+    }
+  });
+
+  // Consumo suprimentos
+  new Chart(document.getElementById('chartSuprimentos'), {
+    type: 'bar',
+    data: {
+      labels: ['Óleo XP150','Óleo SHC629','Óleo XP320','Correia','Filtro Ar'],
+      datasets: [{
+        data: [18, 8, 12, 6, 9],
+        backgroundColor: 'rgba(37,99,235,0.5)',
+        borderColor: '#2563eb',
+        borderWidth: 1,
+        borderRadius: 4
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { grid: { color: defaults.gridColor }, ticks: { color: defaults.color } },
+        x: { grid: { display: false }, ticks: { color: defaults.color } }
+      }
+    }
+  });
+
+  // Mecânicos
+  new Chart(document.getElementById('chartMecanicos'), {
+    type: 'bar',
+    data: {
+      labels: ['J. Silva','C. Lima','J. Nunes','P. Costa','M. Ferreira'],
+      datasets: [{
+        label: 'OS Concluídas',
+        data: [18, 14, 12, 9, 6],
+        backgroundColor: 'rgba(16,185,129,0.5)',
+        borderColor: '#10b981',
+        borderWidth: 1,
+        borderRadius: 4
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { grid: { color: defaults.gridColor }, ticks: { color: defaults.color } },
+        x: { grid: { display: false }, ticks: { color: defaults.color } }
+      }
+    }
+  });
+}
+
+// ========== RELATÓRIOS: PER-TAB INIT ==========
+let _relInit = {};
+const C = '#94a3b8', G = 'rgba(255,255,255,0.05)';
+
+function mkChart(id, cfg) {
+  const el = document.getElementById(id);
+  if(!el) return;
+  if(el._chart) { el._chart.destroy(); }
+  el._chart = new Chart(el, cfg);
+}
+
+// --- ABA 1: Visão Geral ---
+function initRelVisaoGeral() {
+  if(_relInit.visao) return; _relInit.visao = true;
+  renderRelatorio();
+  mkChart('chartMensal', {
+    type:'line',
+    data:{ labels:['Out','Nov','Dez','Jan','Fev','Mar'],
+      datasets:[
+        {label:'Preventiva',data:[20,22,19,25,23,24],borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,0.1)',tension:.4,fill:true},
+        {label:'Corretiva', data:[8,11,9,10,12,13], borderColor:'#ef4444',backgroundColor:'rgba(239,68,68,0.05)',tension:.4,fill:true}
+      ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:C}}},
+      scales:{y:{grid:{color:G},ticks:{color:C}},x:{grid:{display:false},ticks:{color:C}}}}
+  });
+  mkChart('chartRelTipos', {
+    type:'doughnut',
+    data:{labels:['Preventiva','Corretiva','Preditiva'],
+      datasets:[{data:[24,13,4],backgroundColor:['#2563eb','#ef4444','#8b5cf6'],borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'right',labels:{color:C,font:{size:12}}}}}
+  });
+}
+
+// --- ABA 2: Por Máquina ---
+function initRelMaquinas() {
+  if(_relInit.maquinas) return; _relInit.maquinas = true;
+  // Table
+  const tbody = document.getElementById('tbody-rel-maquinas');
+  if(tbody) {
+    tbody.innerHTML = MAQUINAS.map(m => {
+      const osM = OS_LIST.filter(o => o.maq.startsWith(m.id));
+      const prev = osM.filter(o => o.tipo === 'preventiva').length;
+      const corr = osM.filter(o => o.tipo === 'corretiva').length;
+      const last = osM.length ? osM[osM.length-1].data : '—';
+      return `<tr>
+        <td class="primary"><span class="table-code">${m.id}</span></td>
+        <td>${m.cat}</td>
+        <td>${statusBadge(m.status)}</td>
+        <td style="text-align:center;font-weight:700">${osM.length}</td>
+        <td style="text-align:center;color:var(--accent-blue-hover)">${prev}</td>
+        <td style="text-align:center;color:var(--accent-red)">${corr}</td>
+        <td style="font-size:12px">${last}</td>
+      </tr>`;
+    }).join('');
+  }
+  // Top 5 recurrence
+  const top5 = [...MAQUINAS].map(m => ({id:m.id, n:OS_LIST.filter(o=>o.maq.startsWith(m.id)).length}))
+    .sort((a,b)=>b.n-a.n).slice(0,5);
+  mkChart('chartRecorrencia', {
+    type:'bar',
+    data:{labels:top5.map(m=>m.id),
+      datasets:[{data:top5.map(m=>m.n),backgroundColor:['rgba(239,68,68,.6)','rgba(249,115,22,.5)','rgba(245,158,11,.5)','rgba(37,99,235,.5)','rgba(37,99,235,.4)'],borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{y:{grid:{color:G},ticks:{color:C}},x:{grid:{display:false},ticks:{color:C}}}}
+  });
+  // OS por categoria
+  const cats = {};
+  OS_LIST.forEach(os => {
+    const maq = MAQUINAS.find(m => os.maq.startsWith(m.id));
+    if(maq) cats[maq.cat] = (cats[maq.cat]||0) + 1;
+  });
+  mkChart('chartRelCat', {
+    type:'pie',
+    data:{labels:Object.keys(cats),datasets:[{data:Object.values(cats),backgroundColor:['#2563eb','#06b6d4','#10b981','#f59e0b','#8b5cf6'],borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'right',labels:{color:C,font:{size:11}}}}}
+  });
+}
+
+// --- ABA 3: Mecânicos ---
+function initRelMecanicos() {
+  if(_relInit.mecanicos) return; _relInit.mecanicos = true;
+  const nivelBadge = {administrador:'badge-adm|Administrador',supervisor:'badge-sup|Supervisor',tecnico:'badge-tec|Técnico'};
+  const tbody = document.getElementById('tbody-rel-mecanicos');
+  if(tbody) {
+    tbody.innerHTML = MECANICOS.map(m => {
+      const [nc,nt] = (nivelBadge[m.nivel]||'badge-tec|Técnico').split('|');
+      return `<tr>
+        <td class="primary">${m.nome}</td>
+        <td>${m.func}</td>
+        <td>${m.turno}</td>
+        <td style="text-align:center;font-weight:700;color:var(--accent-blue-hover)">${m.os}</td>
+        <td style="text-align:center;color:var(--accent-amber)">${m.mttr}h</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="progress-bar" style="width:70px"><div class="progress-fill progress-green" style="width:98%"></div></div>
+            <span style="font-size:12px;color:var(--accent-green)">98%</span>
+          </div>
+        </td>
+        <td><span class="badge ${nc}">${nt}</span></td>
+      </tr>`;
+    }).join('');
+  }
+  mkChart('chartMecanicosRel', {
+    type:'bar',
+    data:{labels:MECANICOS.map(m=>m.nome.split(' ')[0]+' '+m.nome.split(' ').pop()),
+      datasets:[{label:'OS Concluídas',data:MECANICOS.map(m=>m.os),backgroundColor:'rgba(16,185,129,.5)',borderColor:'#10b981',borderWidth:1,borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{y:{grid:{color:G},ticks:{color:C}},x:{grid:{display:false},ticks:{color:C,font:{size:11}}}}}
+  });
+  mkChart('chartMttrMec', {
+    type:'bar',
+    data:{labels:MECANICOS.map(m=>m.nome.split(' ')[0]),
+      datasets:[{label:'MTTR (h)',data:MECANICOS.map(m=>m.mttr),backgroundColor:'rgba(245,158,11,.5)',borderColor:'#f59e0b',borderWidth:1,borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{y:{grid:{color:G},ticks:{color:C}},x:{grid:{display:false},ticks:{color:C}}}}
+  });
+}
+
+// --- ABA 4: Suprimentos ---
+function initRelSuprimentos() {
+  if(_relInit.suprimentos) return; _relInit.suprimentos = true;
+  // KPIs
+  const crit = SUPRIMENTOS.filter(s=>(s.qtd/s.min)*100<30).length;
+  const low  = SUPRIMENTOS.filter(s=>{const p=(s.qtd/s.min)*100;return p>=30&&p<60;}).length;
+  const ok   = SUPRIMENTOS.filter(s=>(s.qtd/s.min)*100>=60).length;
+  ['rel-sup-total','rel-sup-crit','rel-sup-baixo','rel-sup-ok'].forEach((id,i)=>{
+    const el=document.getElementById(id); if(el) el.textContent=[SUPRIMENTOS.length,crit,low,ok][i];
+  });
+  // Table
+  const tbody = document.getElementById('tbody-rel-suprimentos');
+  if(tbody) {
+    tbody.innerHTML = SUPRIMENTOS.map(s => {
+      const pct = Math.round((s.qtd/s.min)*100);
+      const isCrit=pct<30, isLow=pct<60;
+      const barCls = isCrit?'progress-red':isLow?'progress-amber':'progress-green';
+      return `<tr>
+        <td><span class="table-code">${s.cod}</span></td>
+        <td class="primary">${s.nome}</td>
+        <td>${s.cat}</td>
+        <td style="font-weight:700;color:${isCrit?'var(--accent-red)':isLow?'var(--accent-amber)':'var(--accent-green)'}">${s.qtd} ${s.un}</td>
+        <td>${s.min} ${s.un}</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="progress-bar" style="width:70px"><div class="progress-fill ${barCls}" style="width:${Math.min(pct,100)}%"></div></div>
+            <span style="font-size:12px">${pct}%</span>
+          </div>
+        </td>
+        <td>${isCrit?'<span class="badge badge-parado">Crítico</span>':isLow?'<span class="badge badge-manut">Baixo</span>':'<span class="badge badge-active">OK</span>'}</td>
+      </tr>`;
+    }).join('');
+  }
+  mkChart('chartSupConsumo', {
+    type:'bar',
+    data:{labels:SUPRIMENTOS.slice(0,6).map(s=>s.nome.split(' ').slice(-2).join(' ')),
+      datasets:[{data:[18,8,12,6,9,4],backgroundColor:'rgba(37,99,235,.5)',borderColor:'#2563eb',borderWidth:1,borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{y:{grid:{color:G},ticks:{color:C}},x:{grid:{display:false},ticks:{color:C,font:{size:10}}}}}
+  });
+  mkChart('chartSupEstoque', {
+    type:'bar',
+    data:{labels:SUPRIMENTOS.map(s=>s.cod),
+      datasets:[
+        {label:'Atual',data:SUPRIMENTOS.map(s=>s.qtd),backgroundColor:'rgba(16,185,129,.5)',borderRadius:4},
+        {label:'Mínimo',data:SUPRIMENTOS.map(s=>s.min),backgroundColor:'rgba(239,68,68,.3)',borderRadius:4}
+      ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:C}}},
+      scales:{y:{grid:{color:G},ticks:{color:C}},x:{grid:{display:false},ticks:{color:C,font:{size:10}}}}}
+  });
+}
+
+// --- ABA 5: MTTR / MTBF ---
+function initRelMttr() {
+  if(_relInit.mttr) return; _relInit.mttr = true;
+  // Table: synthetic MTTR/MTBF per machine
+  const tbody = document.getElementById('tbody-rel-mttr');
+  if(tbody) {
+    const sample = MAQUINAS.slice(0,10);
+    tbody.innerHTML = sample.map((m,i) => {
+      const osM   = OS_LIST.filter(o=>o.maq.startsWith(m.id));
+      const stops = osM.filter(o=>o.tipo==='corretiva').length;
+      const mttr  = stops ? (2+i*0.3).toFixed(1) : '—';
+      const mtbf  = stops ? Math.round(280+i*15) : '—';
+      const disp  = stops ? (98.5-i*0.3).toFixed(1)+'%' : '99.9%';
+      const trend = i<3 ? '↑ Melhora' : i>7 ? '↓ Piora' : '→ Estável';
+      const tColor= i<3?'var(--accent-green)':i>7?'var(--accent-red)':'var(--text-muted)';
+      return `<tr>
+        <td class="primary"><span class="table-code">${m.id}</span></td>
+        <td>${m.cat}</td>
+        <td style="text-align:center">${stops}</td>
+        <td style="text-align:center;color:var(--accent-amber)">${mttr}</td>
+        <td style="text-align:center;color:var(--accent-cyan)">${mtbf}</td>
+        <td style="text-align:center;color:var(--accent-green)">${disp}</td>
+        <td style="color:${tColor};font-size:12px;font-weight:600">${trend}</td>
+      </tr>`;
+    }).join('');
+  }
+  mkChart('chartMttrTipo', {
+    type:'bar',
+    data:{labels:['Preventiva','Corretiva','Preditiva'],
+      datasets:[{data:[2.1,6.8,3.4],backgroundColor:['rgba(37,99,235,.5)','rgba(239,68,68,.5)','rgba(139,92,246,.5)'],borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{y:{grid:{color:G},ticks:{color:C},title:{display:true,text:'Horas',color:C}},x:{grid:{display:false},ticks:{color:C}}}}
+  });
+  mkChart('chartMtbfEvolucao', {
+    type:'line',
+    data:{labels:['Out','Nov','Dez','Jan','Fev','Mar'],
+      datasets:[{label:'MTBF (h)',data:[280,295,310,305,318,312],borderColor:'#06b6d4',backgroundColor:'rgba(6,182,212,.1)',tension:.4,fill:true}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:C}}},
+      scales:{y:{grid:{color:G},ticks:{color:C}},x:{grid:{display:false},ticks:{color:C}}}}
+  });
+}
+
+// Kept for compatibility — called when entering relatorios page
+let relChartsInit = false;
+function initRelatorioCharts() {
+  if(relChartsInit) return; relChartsInit = true;
+  initRelVisaoGeral();
+}
+
+// ========== NAV ==========
+function showPage(id, navEl) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  if(navEl && navEl.classList && navEl.classList.contains('nav-item')) {
+    navEl.classList.add('active');
+  } else {
+    document.querySelectorAll('.nav-item').forEach(n => {
+      const oc = n.getAttribute('onclick')||'';
+      if(oc.includes("showPage('"+id+"'")) n.classList.add('active');
+    });
+  }
+  const titles = {dashboard:'Dashboard',maquinas:'Gestão de Máquinas',suprimentos:'Suprimentos & Almoxarifado',mecanicos:'Equipe Técnica',agendamentos:'Agendamentos de Manutenção',execucao:'Execução de OS',relatorios:'Relatórios & Indicadores',notificacoes:'Notificações'};
+  document.getElementById('page-title').textContent = titles[id]||id;
+
+  if(id==='dashboard') setTimeout(initCharts,50);
+  if(id==='relatorios') setTimeout(initRelatorioCharts,50);
+  if(id==='suprimentos') updateSupplyStats();
+}
+
+// ========== MODAL ==========
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if(e.target===m) m.classList.remove('open'); });
+});
+
+// ========== SAVE ACTIONS ==========
+function salvarMaquina() {
+  const codigo = document.getElementById('maq-codigo').value.trim();
+  const nome   = document.getElementById('maq-nome').value.trim();
+  if(!codigo || !nome) { showToast('Preencha ao menos Código e Nome!'); return; }
+  const catEl    = document.getElementById('maq-cat');
+  const fabEl    = document.getElementById('maq-fab');
+  const modeloEl = document.getElementById('maq-modelo');
+  const serieEl  = document.getElementById('maq-serie');
+  const aqEl     = document.getElementById('maq-aq');
+  const statusEl = document.getElementById('maq-status');
+  const obsEl    = document.getElementById('maq-obs');
+  // Format date DD/MM/YYYY
+  let aq = aqEl.value || '';
+  if(aq) { const [y,m,d] = aq.split('-'); aq = `${d}/${m}/${y}`; }
+  const statusMap = {'Ativo':'ativo','Em Manutenção':'manutencao','Parado':'parado'};
+  const entry = {id:codigo, nome, cat:catEl.value, fab:fabEl.value, modelo:modeloEl.value, serie:serieEl.value, aq:aq||'—', vel:'—', status:statusMap[statusEl.value]||'ativo'};
+  MAQUINAS.push(entry);
+  dbSalvar('maquinas', entry);
+  renderMaquinas();
+  populateMaqSelect();
+  // Reset
+  [document.getElementById('maq-codigo'), document.getElementById('maq-nome'), fabEl, modeloEl, serieEl, aqEl, obsEl].forEach(el => { if(el) el.value=''; });
+  closeModal('modal-maquina');
+  showToast('Máquina cadastrada com sucesso!');
+}
+
+function salvarAgendamento() {
+  closeModal('modal-agend');
+  showToast('Manutenção agendada com sucesso!');
+}
+
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.style.cssText = 'position:fixed;bottom:24px;right:24px;background:#10b981;color:white;padding:12px 20px;border-radius:8px;font-weight:600;font-size:13px;z-index:9999;box-shadow:0 4px 16px rgba(0,0,0,0.4);transition:opacity 0.3s';
+  t.textContent = '✓ ' + msg;
+  document.body.appendChild(t);
+  setTimeout(()=>{t.style.opacity='0';setTimeout(()=>t.remove(),300)},3000);
+}
+
+function setTab(el, panelId) {
+  // Relatórios tabs
+  if(panelId && panelId.startsWith('rel-')) {
+    document.querySelectorAll('#rel-tabs .tab').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    ['rel-visao-geral','rel-maquinas','rel-mecanicos','rel-suprimentos','rel-mttr'].forEach(id => {
+      const p = document.getElementById(id);
+      if(p) p.style.display = id === panelId ? '' : 'none';
+    });
+    // Init content for the opened tab
+    if(panelId === 'rel-visao-geral')   initRelVisaoGeral();
+    if(panelId === 'rel-maquinas')      initRelMaquinas();
+    if(panelId === 'rel-mecanicos')     initRelMecanicos();
+    if(panelId === 'rel-suprimentos')   initRelSuprimentos();
+    if(panelId === 'rel-mttr')          initRelMttr();
+    return;
+  }
+  // Histórico tabs (existing)
+  document.querySelectorAll('.tabs .tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+}
+
+// ========== EXECUÇÃO OS ENGINE ==========
+let _osAtiva       = null;   // OS object currently open
+let _osSupUtiliz   = [];     // [{idx, nome, qtd, un}] suprimentos added this session
+let _timerInterval = null;
+let _timerSegundos = 0;
+
+function populateExecSupSelect() {
+  const sel = document.getElementById('exec-sup-sel');
+  if(!sel) return;
+  sel.innerHTML = '<option value="">Selecionar suprimento...</option>';
+  SUPRIMENTOS.forEach((s, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = `${s.nome} (${s.qtd} ${s.un} disponível)`;
+    sel.appendChild(opt);
+  });
+}
+
+function selecionarOS(osId) {
+  const os = OS_LIST.find(o => o.id === osId);
+  if(!os) return;
+
+  // Stop previous timer
+  if(_timerInterval) clearInterval(_timerInterval);
+  _timerSegundos = 0;
+
+  _osAtiva = os;
+  _osSupUtiliz = [];
+
+  // Show panel, hide empty state
+  document.getElementById('exec-empty').style.display = 'none';
+  document.getElementById('exec-painel').style.display = 'block';
+  document.getElementById('card-sup-utilizados').style.display = 'block';
+
+  // Fill info
+  document.getElementById('exec-titulo').textContent = `Execução — ${os.id}`;
+  document.getElementById('exec-maq').textContent = os.maq;
+  document.getElementById('exec-mec').textContent = os.mecanico;
+  document.getElementById('exec-tipo-badge').innerHTML = tipoBadge(os.tipo);
+  document.getElementById('exec-prior-badge').innerHTML = priorBadge(os.prior);
+  document.getElementById('exec-laudo').value = os._rascunho || '';
+  document.getElementById('exec-rascunho-info').style.display = 'none';
+
+  // Rebuild checklist (fresh)
+  renderChecklist();
+
+  // Restore saved checklist answers if any
+  if(os._checklist) {
+    os._checklist.forEach((val, i) => {
+      const sel = document.querySelector(`#checklist-items select[data-cl="${i}"]`);
+      if(sel) sel.value = val;
+    });
+    atualizarProgressoChecklist();
+  }
+
+  // Render suprimentos list
+  renderSupUtiliz();
+  populateExecSupSelect();
+
+  // Start timer
+  _timerSegundos = os._tempoDecorrido || 0;
+  atualizarTimer();
+  _timerInterval = setInterval(() => {
+    _timerSegundos++;
+    os._tempoDecorrido = _timerSegundos;
+    atualizarTimer();
+  }, 1000);
+
+  // Highlight selected card
+  renderOSExecucao();
+}
+
+function atualizarTimer() {
+  const h = String(Math.floor(_timerSegundos / 3600)).padStart(2,'0');
+  const m = String(Math.floor((_timerSegundos % 3600) / 60)).padStart(2,'0');
+  const s = String(_timerSegundos % 60).padStart(2,'0');
+  const el = document.getElementById('exec-timer');
+  if(el) el.textContent = `${h}:${m}:${s}`;
+}
+
+function renderSupUtiliz() {
+  const el = document.getElementById('exec-sup-lista');
+  if(!el) return;
+  if(!_osSupUtiliz.length) {
+    el.innerHTML = '<span style="color:var(--text-muted)">Nenhum suprimento adicionado.</span>';
+    return;
+  }
+  el.innerHTML = _osSupUtiliz.map((item, i) => `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--border)">
+      <div>
+        <span style="font-weight:600;color:var(--text-primary)">${item.nome}</span>
+        <span style="color:var(--text-muted);margin-left:8px">${item.qtd} ${item.un}</span>
+      </div>
+      <button onclick="removerSupOS(${i})" style="background:none;border:none;color:var(--accent-red);cursor:pointer;font-size:16px;padding:0 4px">×</button>
+    </div>
+  `).join('');
+}
+
+function adicionarSuprimentoOS() {
+  const sel = document.getElementById('exec-sup-sel');
+  const qtdEl = document.getElementById('exec-sup-qtd');
+  const idx = parseInt(sel.value);
+  const qtd = parseFloat(qtdEl.value);
+  if(isNaN(idx) || sel.value === '') { showToast('Selecione um suprimento!'); return; }
+  if(!qtd || qtd <= 0)               { showToast('Informe uma quantidade válida!'); return; }
+  const s = SUPRIMENTOS[idx];
+  if(qtd > s.qtd) { showToast(`Estoque insuficiente! Disponível: ${s.qtd} ${s.un}`); return; }
+  _osSupUtiliz.push({idx, nome: s.nome, qtd, un: s.un});
+  sel.value = '';
+  qtdEl.value = '';
+  renderSupUtiliz();
+  populateExecSupSelect();
+}
+
+function removerSupOS(i) {
+  _osSupUtiliz.splice(i, 1);
+  renderSupUtiliz();
+  populateExecSupSelect();
+}
+
+function salvarRascunho() {
+  if(!_osAtiva) return;
+  // Save laudo text
+  _osAtiva._rascunho = document.getElementById('exec-laudo').value;
+  // Save checklist state
+  _osAtiva._checklist = [...document.querySelectorAll('#checklist-items select')].map(s => s.value);
+  // Show saved indicator
+  const now = new Date().toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
+  document.getElementById('exec-rascunho-hora').textContent = now;
+  document.getElementById('exec-rascunho-info').style.display = 'block';
+  showToast(`Rascunho da ${_osAtiva.id} salvo com sucesso!`);
+}
+
+function finalizarOS() {
+  if(!_osAtiva) return;
+
+  // Validate: check at least one checklist item filled
+  const sels = [...document.querySelectorAll('#checklist-items select')];
+  const preenchidos = sels.filter(s => s.value !== '').length;
+  if(preenchidos === 0) {
+    showToast('Preencha ao menos um item do checklist antes de finalizar!');
+    return;
+  }
+
+  const laudo = document.getElementById('exec-laudo').value.trim();
+
+  // Baixar suprimentos do estoque
+  _osSupUtiliz.forEach(item => {
+    SUPRIMENTOS[item.idx].qtd = Math.max(0, Math.round((SUPRIMENTOS[item.idx].qtd - item.qtd) * 10) / 10);
+  });
+
+  // Update OS status
+  _osAtiva.status = 'concluido';
+  _osAtiva._laudo = laudo;
+  _osAtiva._checklist = sels.map(s => s.value);
+  _osAtiva._duracao = _timerSegundos;
+  _osAtiva._suprimentos = [..._osSupUtiliz];
+  // Persist to DB
+  if(_osAtiva._docId) {
+    dbAtualizar('ordens_servico', _osAtiva._docId, {
+      status: 'concluido', _laudo: laudo,
+      _checklist: _osAtiva._checklist,
+      _duracao: _timerSegundos,
+      _suprimentos: _osAtiva._suprimentos
+    });
+  }
+
+  // Stop timer
+  if(_timerInterval) { clearInterval(_timerInterval); _timerInterval = null; }
+
+  // Refresh all panels
+  renderOSExecucao();
+  renderOS();
+  renderRelatorio();
+  renderSuprimentos();
+  updateSupplyStats();
+
+  // Reset panel
+  const supCount = _osSupUtiliz.length;
+  const durMin = Math.round(_timerSegundos / 60);
+  const osIdFinalizada = _osAtiva.id;
+  const osMaqFinalizada = _osAtiva.maq;
+  _osAtiva = null;
+  _osSupUtiliz = [];
+  document.getElementById('exec-painel').style.display = 'none';
+  document.getElementById('exec-empty').style.display = 'block';
+  document.getElementById('card-sup-utilizados').style.display = 'none';
+
+  showToast(`OS finalizada! Duração: ${durMin} min · ${supCount ? supCount + ' suprimento(s) baixado(s)' : 'nenhum suprimento utilizado'}`);
+  pushNotif('sucesso', `Serviço Concluído — ${osIdFinalizada}`, `${osMaqFinalizada} · ${durMin} min de duração.`);
+}
+
+// ========== SUPRIMENTOS CRUD ==========
+let _supEditIdx = null;
+
+function abrirNovoSuprimento() {
+  _supEditIdx = null;
+  document.getElementById('modal-sup-title').textContent = 'Cadastrar Suprimento';
+  ['sup-nome','sup-cod','sup-qtd','sup-min','sup-loc'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('sup-cat').value = 'Óleos e Lubrificantes';
+  document.getElementById('sup-un').value = 'L';
+  openModal('modal-suprimento');
+}
+
+function abrirEditarSuprimento(idx) {
+  _supEditIdx = idx;
+  const s = SUPRIMENTOS[idx];
+  document.getElementById('modal-sup-title').textContent = 'Editar Suprimento';
+  document.getElementById('sup-nome').value = s.nome;
+  document.getElementById('sup-cod').value = s.cod;
+  document.getElementById('sup-cat').value = s.cat;
+  document.getElementById('sup-un').value = s.un;
+  document.getElementById('sup-qtd').value = s.qtd;
+  document.getElementById('sup-min').value = s.min;
+  document.getElementById('sup-loc').value = s.loc;
+  openModal('modal-suprimento');
+}
+
+function salvarSuprimento() {
+  const nome = document.getElementById('sup-nome').value.trim();
+  const cod  = document.getElementById('sup-cod').value.trim();
+  if(!nome) { showToast('Preencha o nome do suprimento!'); return; }
+  const entry = {
+    nome, cod,
+    cat: document.getElementById('sup-cat').value,
+    un:  document.getElementById('sup-un').value,
+    qtd: parseFloat(document.getElementById('sup-qtd').value) || 0,
+    min: parseFloat(document.getElementById('sup-min').value) || 1,
+    loc: document.getElementById('sup-loc').value.trim()
+  };
+  if(_supEditIdx === null) {
+    SUPRIMENTOS.push(entry);
+    dbSalvar('suprimentos', entry);
+    showToast('Suprimento cadastrado com sucesso!');
+  } else {
+    const old = SUPRIMENTOS[_supEditIdx];
+    entry._docId = old._docId;
+    SUPRIMENTOS[_supEditIdx] = entry;
+    dbSalvar('suprimentos', entry);
+    showToast('Suprimento atualizado com sucesso!');
+  }
+  renderSuprimentos();
+  updateSupplyStats();
+  closeModal('modal-suprimento');
+}
+
+let _supMovimIdx = null;
+function abrirMovim(idx) {
+  _supMovimIdx = idx;
+  const s = SUPRIMENTOS[idx];
+  document.getElementById('movim-sup-nome').textContent = s.nome;
+  document.getElementById('movim-sup-info').textContent = `Código: ${s.cod} · Estoque atual: ${s.qtd} ${s.un} · Mínimo: ${s.min} ${s.un}`;
+  document.getElementById('movim-qtd').value = '';
+  document.getElementById('movim-obs').value = '';
+  document.getElementById('movim-tipo').value = 'entrada';
+  document.getElementById('movim-preview').style.display = 'none';
+  openModal('modal-movim');
+}
+
+// Live preview wired at init (below)
+
+function previewMovim() {
+  if(_supMovimIdx === null) return;
+  const s = SUPRIMENTOS[_supMovimIdx];
+  const qtd = parseFloat(document.getElementById('movim-qtd').value) || 0;
+  const tipo = document.getElementById('movim-tipo').value;
+  if(!qtd) { document.getElementById('movim-preview').style.display='none'; return; }
+  let novo = tipo === 'entrada' ? s.qtd + qtd : tipo === 'saida' ? s.qtd - qtd : qtd;
+  novo = Math.max(0, Math.round(novo * 10) / 10);
+  document.getElementById('movim-atual').textContent = `${s.qtd} ${s.un}`;
+  const novoEl = document.getElementById('movim-novo');
+  novoEl.textContent = `${novo} ${s.un}`;
+  novoEl.style.color = novo <= s.min ? 'var(--accent-red)' : 'var(--accent-green)';
+  document.getElementById('movim-preview').style.display = 'block';
+}
+
+function confirmarMovim() {
+  if(_supMovimIdx === null) return;
+  const s = SUPRIMENTOS[_supMovimIdx];
+  const qtd = parseFloat(document.getElementById('movim-qtd').value);
+  if(!qtd || qtd <= 0) { showToast('Informe uma quantidade válida!'); return; }
+  const tipo = document.getElementById('movim-tipo').value;
+  if(tipo === 'entrada') s.qtd = Math.round((s.qtd + qtd)*10)/10;
+  else if(tipo === 'saida') s.qtd = Math.max(0, Math.round((s.qtd - qtd)*10)/10);
+  else s.qtd = Math.max(0, qtd);
+  if(s._docId) dbAtualizar('suprimentos', s._docId, {qtd: s.qtd});
+  renderSuprimentos();
+  updateSupplyStats();
+  closeModal('modal-movim');
+  const labels = {entrada:'Entrada registrada',saida:'Saída registrada',ajuste:'Ajuste registrado'};
+  showToast(`${labels[tipo]}: ${qtd} ${s.un} · ${s.nome}`);
+}
+
+let _supDelIdx = null;
+function abrirExcluirSuprimento(idx) {
+  _supDelIdx = idx;
+  document.getElementById('del-sup-nome').textContent = SUPRIMENTOS[idx].nome;
+  openModal('modal-del-sup');
+}
+function confirmarExcluirSuprimento() {
+  if(_supDelIdx === null) return;
+  const s = SUPRIMENTOS[_supDelIdx];
+  const nome = s.nome;
+  if(s._docId) dbExcluir('suprimentos', s._docId);
+  SUPRIMENTOS.splice(_supDelIdx, 1);
+  _supDelIdx = null;
+  renderSuprimentos();
+  updateSupplyStats();
+  closeModal('modal-del-sup');
+  showToast(`${nome} removido do estoque.`);
+}
+
+// ========== EXPORTAR PDF ==========
+function exportarPDF() {
+  const dateInputs = document.querySelectorAll('#rel-data-de, #rel-data-ate');
+  const de  = dateInputs[0]?.value || '—';
+  const ate = dateInputs[1]?.value || '—';
+  const formatDate = v => { if(!v||v==='—') return '—'; const [y,m,d]=v.split('-'); return `${d}/${m}/${y}`; };
+
+  // Build print content
+  const rows = [...document.querySelectorAll('#tbody-relatorio tr')].map(r => {
+    const cells = [...r.querySelectorAll('td')];
+    return `<tr>${cells.map((c,i)=>`<td style="padding:7px 10px;border-bottom:1px solid #ddd;font-size:12px;color:#000">${c.textContent.trim()}</td>`).join('')}</tr>`;
+  }).join('');
+
+  const stats = [
+    {label:'Manutenções no Mês', value:'41'},
+    {label:'Taxa de Conclusão', value:'94%'},
+    {label:'MTTR Médio', value:'4,2h'},
+    {label:'MTBF Médio', value:'312h'},
+  ];
+
+  const printArea = document.getElementById('print-area');
+  printArea.innerHTML = `
+    <div style="font-family:Arial,sans-serif;padding:24px;color:#000;max-width:900px;margin:0 auto">
+      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #1e3a8a;padding-bottom:12px;margin-bottom:20px">
+        <div>
+          <div style="font-size:22px;font-weight:700;color:#1e3a8a;letter-spacing:.04em">GEMAN</div>
+          <div style="font-size:11px;color:#555;letter-spacing:.08em;text-transform:uppercase">Gestor de Manutenção de Tecelagem</div>
+        </div>
+        <div style="text-align:right;font-size:12px;color:#555">
+          <div><strong>Relatório de Manutenções</strong></div>
+          <div>Período: ${formatDate(de)} a ${formatDate(ate)}</div>
+          <div>Emitido em: ${new Date().toLocaleDateString('pt-BR')} ${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px">
+        ${stats.map(s=>`
+          <div style="border:1px solid #ddd;border-radius:6px;padding:12px;text-align:center">
+            <div style="font-size:10px;color:#777;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px">${s.label}</div>
+            <div style="font-size:22px;font-weight:700;color:#1e3a8a">${s.value}</div>
+          </div>`).join('')}
+      </div>
+      <div style="font-size:13px;font-weight:700;color:#1e3a8a;margin-bottom:8px;text-transform:uppercase;letter-spacing:.04em">Histórico de Ordens de Serviço</div>
+      <table style="width:100%;border-collapse:collapse;font-size:12px">
+        <thead>
+          <tr style="background:#1e3a8a">
+            ${['OS','Máquina','Tipo','Mecânico','Início','Duração','Suprimentos','Status'].map(h=>`<th style="padding:8px 10px;text-align:left;color:#fff;font-weight:600;font-size:11px;letter-spacing:.04em">${h}</th>`).join('')}
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div style="margin-top:32px;border-top:1px solid #ddd;padding-top:12px;font-size:11px;color:#888;display:flex;justify-content:space-between">
+        <span>GEMAN — Gestor de Manutenção de Tecelagem</span>
+        <span>Documento gerado automaticamente</span>
+      </div>
+    </div>`;
+
+  window.print();
+}
+
+function exportarPDFOS(osId) {
+  const os = OS_LIST.find(o => o.id === osId);
+  if(!os) return;
+  const dur = os._duracao ? (os._duracao / 3600).toFixed(1) + 'h' : '—';
+
+  const checklistHTML = os._checklist && os._checklist.some(v => v)
+    ? CHECKLIST.map((item, i) => {
+        const val = os._checklist[i] || '—';
+        return `<tr><td style="padding:5px 8px;border:1px solid #ddd;font-size:11px;width:40px;font-weight:700;text-align:center">${val}</td>
+                    <td style="padding:5px 8px;border:1px solid #ddd;font-size:11px">${item}</td></tr>`;
+      }).join('')
+    : '<tr><td colspan="2" style="padding:8px;font-size:11px;color:#888">Checklist não preenchido.</td></tr>';
+
+  const supHTML = os._suprimentos && os._suprimentos.length
+    ? os._suprimentos.map(s => `<tr><td style="padding:5px 8px;border:1px solid #ddd;font-size:11px">${s.nome}</td>
+        <td style="padding:5px 8px;border:1px solid #ddd;font-size:11px;text-align:center">${s.qtd} ${s.un}</td></tr>`).join('')
+    : '<tr><td colspan="2" style="padding:8px;font-size:11px;color:#888">Nenhum suprimento utilizado.</td></tr>';
+
+  document.getElementById('print-area').innerHTML = `
+    <div style="font-family:Arial,sans-serif;padding:24px;color:#000;max-width:800px;margin:0 auto">
+      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #1e3a8a;padding-bottom:12px;margin-bottom:20px">
+        <div>
+          <div style="font-size:20px;font-weight:700;color:#1e3a8a">GEMAN — Laudo Técnico</div>
+          <div style="font-size:11px;color:#555;margin-top:2px">Ordem de Serviço ${os.id}</div>
+        </div>
+        <div style="text-align:right;font-size:11px;color:#555">
+          <div>Emitido: ${new Date().toLocaleDateString('pt-BR')} ${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</div>
+          <div style="margin-top:3px">Status: <strong>${os.status === 'concluido' ? 'Concluído' : os.status}</strong></div>
+        </div>
+      </div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:16px">
+        <tr>
+          <td style="padding:6px 8px;border:1px solid #ddd;font-size:11px;font-weight:700;background:#f5f5f5;width:25%">Máquina</td>
+          <td style="padding:6px 8px;border:1px solid #ddd;font-size:11px">${os.maq}</td>
+          <td style="padding:6px 8px;border:1px solid #ddd;font-size:11px;font-weight:700;background:#f5f5f5;width:20%">Tipo</td>
+          <td style="padding:6px 8px;border:1px solid #ddd;font-size:11px">${os.tipo.charAt(0).toUpperCase()+os.tipo.slice(1)}</td>
+        </tr>
+        <tr>
+          <td style="padding:6px 8px;border:1px solid #ddd;font-size:11px;font-weight:700;background:#f5f5f5">Mecânico</td>
+          <td style="padding:6px 8px;border:1px solid #ddd;font-size:11px">${os.mecanico}</td>
+          <td style="padding:6px 8px;border:1px solid #ddd;font-size:11px;font-weight:700;background:#f5f5f5">Duração</td>
+          <td style="padding:6px 8px;border:1px solid #ddd;font-size:11px">${dur}</td>
+        </tr>
+        <tr>
+          <td style="padding:6px 8px;border:1px solid #ddd;font-size:11px;font-weight:700;background:#f5f5f5">Data / Hora</td>
+          <td style="padding:6px 8px;border:1px solid #ddd;font-size:11px" colspan="3">${os.data}</td>
+        </tr>
+        <tr>
+          <td style="padding:6px 8px;border:1px solid #ddd;font-size:11px;font-weight:700;background:#f5f5f5">Descrição</td>
+          <td style="padding:6px 8px;border:1px solid #ddd;font-size:11px" colspan="3">${os.desc}</td>
+        </tr>
+      </table>
+      <div style="font-size:12px;font-weight:700;color:#1e3a8a;margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em">Checklist</div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:16px">${checklistHTML}</table>
+      <div style="font-size:12px;font-weight:700;color:#1e3a8a;margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em">Suprimentos Utilizados</div>
+      <table style="width:100%;border-collapse:collapse;margin-bottom:16px">${supHTML}</table>
+      <div style="font-size:12px;font-weight:700;color:#1e3a8a;margin-bottom:6px;text-transform:uppercase;letter-spacing:.04em">Laudo Técnico</div>
+      <div style="font-size:11px;border:1px solid #ddd;padding:10px;min-height:60px;line-height:1.6">${os._laudo || 'Nenhum laudo registrado.'}</div>
+      <div style="margin-top:40px;display:flex;justify-content:space-between;font-size:11px">
+        <div style="text-align:center"><div style="border-top:1px solid #000;width:200px;padding-top:4px">Assinatura do Mecânico</div></div>
+        <div style="text-align:center"><div style="border-top:1px solid #000;width:200px;padding-top:4px">Assinatura do Supervisor</div></div>
+      </div>
+      <div style="margin-top:24px;border-top:1px solid #ddd;padding-top:8px;font-size:10px;color:#aaa;text-align:center">GEMAN — Gestor de Manutenção de Tecelagem</div>
+    </div>`;
+  window.print();
+}
+let _mecEditIdx = null; // null = novo, number = editar
+
+function getInitials(nome) {
+  return nome.trim().split(' ').filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');
+}
+
+function abrirNovoMecanico() {
+  _mecEditIdx = null;
+  document.getElementById('modal-mec-title').textContent = 'Cadastrar Mecânico';
+  document.getElementById('mec-nome').value = '';
+  document.getElementById('mec-func').value = '';
+  document.getElementById('mec-turno').value = 'Manhã (06h-14h)';
+  document.getElementById('mec-tel').value = '';
+  document.getElementById('mec-nivel').value = 'tecnico';
+  document.getElementById('mec-cor').value = 'blue';
+  openModal('modal-mecanico');
+}
+
+function abrirEditarMecanico(idx) {
+  _mecEditIdx = idx;
+  const m = MECANICOS[idx];
+  document.getElementById('modal-mec-title').textContent = 'Editar Mecânico';
+  document.getElementById('mec-nome').value = m.nome;
+  document.getElementById('mec-func').value = m.func;
+  document.getElementById('mec-turno').value = m.turno;
+  document.getElementById('mec-tel').value = m.tel;
+  document.getElementById('mec-nivel').value = m.nivel;
+  document.getElementById('mec-cor').value = m.cor;
+  openModal('modal-mecanico');
+}
+
+function salvarMecanico() {
+  const nome = document.getElementById('mec-nome').value.trim();
+  const func = document.getElementById('mec-func').value.trim();
+  if(!nome) { showToast('Preencha o nome do mecânico!'); return; }
+  const turno = document.getElementById('mec-turno').value;
+  const tel   = document.getElementById('mec-tel').value.trim();
+  const nivel = document.getElementById('mec-nivel').value;
+  const cor   = document.getElementById('mec-cor').value;
+  const av    = getInitials(nome);
+  if(_mecEditIdx === null) {
+    const entry = {nome, func, turno, tel, nivel, os:0, mttr:0, av, cor};
+    MECANICOS.push(entry);
+    dbSalvar('mecanicos', entry);
+    showToast('Mecânico cadastrado com sucesso!');
+  } else {
+    const m = MECANICOS[_mecEditIdx];
+    const updated = {...m, nome, func, turno, tel, nivel, cor, av};
+    MECANICOS[_mecEditIdx] = updated;
+    dbSalvar('mecanicos', updated);
+    showToast('Mecânico atualizado com sucesso!');
+  }
+  renderMecanicos();
+  closeModal('modal-mecanico');
+}
+
+let _mecDelIdx = null;
+function abrirExcluirMecanico(idx) {
+  _mecDelIdx = idx;
+  document.getElementById('del-mec-nome').textContent = MECANICOS[idx].nome;
+  openModal('modal-del-mec');
+}
+function confirmarExcluirMecanico() {
+  if(_mecDelIdx === null) return;
+  const m = MECANICOS[_mecDelIdx];
+  const nome = m.nome;
+  if(m._docId) dbExcluir('mecanicos', m._docId);
+  MECANICOS.splice(_mecDelIdx, 1);
+  _mecDelIdx = null;
+  renderMecanicos();
+  closeModal('modal-del-mec');
+  showToast(`${nome} removido com sucesso.`);
+}
+
+// ========== NOTIFICAÇÕES ENGINE ==========
+let NOTIFICACOES = [];
+let _notifIdSeq = 100;
+
+function gerarNotificacoes() {
+  NOTIFICACOES = [];
+  const agora = Date.now();
+  function ago(min) { return agora - min*60000; }
+
+  MAQUINAS.filter(m => m.status === 'parado').forEach(m => {
+    addNotif('critica', `Máquina Parada — ${m.id}`, `${m.nome} (${m.cat}) está parada. Verifique OS corretiva pendente.`, ago(180));
+  });
+  MAQUINAS.filter(m => m.status === 'manutencao').forEach(m => {
+    addNotif('alerta', `Em Manutenção — ${m.id}`, `${m.nome} está em manutenção programada.`, ago(60));
+  });
+  SUPRIMENTOS.filter(s => (s.qtd/s.min)*100 < 30).forEach(s => {
+    addNotif('critica', `Estoque Crítico — ${s.nome}`, `Atual: ${s.qtd} ${s.un} (mínimo: ${s.min} ${s.un}). Reabastecer urgente.`, ago(65));
+  });
+  SUPRIMENTOS.filter(s => { const p=(s.qtd/s.min)*100; return p>=30&&p<60; }).forEach(s => {
+    addNotif('alerta', `Estoque Baixo — ${s.nome}`, `Atual: ${s.qtd} ${s.un} (mínimo: ${s.min} ${s.un}).`, ago(120));
+  });
+  OS_LIST.filter(o => o.status === 'pendente').forEach(o => {
+    addNotif('alerta', `Manutenção Pendente — ${o.id}`, `${o.maq} · ${o.mecanico} · Prioridade: ${o.prior.toUpperCase()}`, ago(2*60*24));
+  });
+  OS_LIST.filter(o => o.status === 'exec').forEach(o => {
+    addNotif('info', `Serviço em Execução — ${o.id}`, `${o.maq} · ${o.mecanico} iniciou a ${o.tipo}.`, ago(45));
+  });
+  OS_LIST.filter(o => o.status === 'concluido').forEach(o => {
+    addNotif('sucesso', `Serviço Concluído — ${o.id}`, `${o.maq} · ${o.mecanico} finalizou a ${o.tipo}.`, ago(120));
+  });
+}
+
+function addNotif(tipo, msg, detalhe, ts) {
+  NOTIFICACOES.push({ id: ++_notifIdSeq, tipo, msg, detalhe, ts, lida: false });
+}
+
+function naoLidasCount() {
+  return NOTIFICACOES.filter(n => !n.lida).length;
+}
+
+function atualizarBadgeSidebar() {
+  const count = naoLidasCount();
+  const badge = document.querySelector('.nav-item.notif-dot .nav-badge, .notif-dot .nav-badge');
+  if(badge) { badge.textContent = count || ''; badge.style.display = count ? '' : 'none'; }
+  const badgeEl = document.getElementById('notif-count-badge');
+  if(badgeEl) { badgeEl.textContent = count ? `${count} não lida${count>1?'s':''}` : ''; badgeEl.style.display = count ? '' : 'none'; }
+}
+
+function renderNotificacoes() {
+  const filtro = document.getElementById('notif-filtro')?.value || 'todas';
+  let lista = [...NOTIFICACOES].sort((a,b) => b.ts - a.ts);
+  if(filtro === 'nao-lidas') lista = lista.filter(n => !n.lida);
+  else if(filtro !== 'todas') lista = lista.filter(n => n.tipo === filtro);
+
+  const el = document.getElementById('notif-list');
+  const emptyEl = document.getElementById('notif-empty');
+  if(!el) return;
+
+  if(!lista.length) { el.innerHTML=''; if(emptyEl) emptyEl.style.display='block'; atualizarBadgeSidebar(); return; }
+  if(emptyEl) emptyEl.style.display = 'none';
+
+  const iconSvg = {
+    critica: '<path d="M12 2L1 21h22M12 6l7.5 13h-15M11 10v4h2v-4m0 6v2h-2v-2"/>',
+    alerta:  '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 5h-2v6h2V7zm0 8h-2v2h2v-2z"/>',
+    info:    '<path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/>',
+    sucesso: '<path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41L9 16.17z"/>',
+  };
+  const iconCls = {critica:'notif-red',alerta:'notif-amber',info:'notif-blue',sucesso:'notif-green'};
+  const tipoLabel = {critica:'Crítica',alerta:'Alerta',info:'Informação',sucesso:'Concluído'};
+
+  el.innerHTML = lista.map(n => {
+    const mins = Math.round((Date.now() - n.ts) / 60000);
+    const tempo = mins < 60 ? `Há ${mins} min` : mins < 1440 ? `Há ${Math.round(mins/60)}h` : `Há ${Math.round(mins/1440)}d`;
+    return `
+    <div class="notification-item${n.lida?' lida':''}" id="notif-item-${n.id}">
+      <div class="notif-unread-dot${n.lida?' hidden':''}"></div>
+      <div class="notif-icon ${iconCls[n.tipo]||'notif-blue'}">
+        <svg viewBox="0 0 24 24" fill="currentColor">${iconSvg[n.tipo]||iconSvg.info}</svg>
+      </div>
+      <div class="notif-body">
+        <div class="notif-msg">${n.msg}</div>
+        <div class="notif-detail">${n.detalhe}</div>
+        <div class="notif-time">${tempo} · ${tipoLabel[n.tipo]||''}</div>
+        ${!n.lida?`<div class="notif-actions"><button class="notif-action-btn" onclick="marcarLida(${n.id})">Marcar como lida</button></div>`:''}
+      </div>
+      <button class="notif-dismiss" onclick="dispensarNotif(${n.id})" title="Dispensar">×</button>
+    </div>`;
+  }).join('');
+
+  atualizarBadgeSidebar();
+}
+
+function marcarLida(id) {
+  const n = NOTIFICACOES.find(n=>n.id===id); if(n) n.lida=true;
+  renderNotificacoes();
+}
+function dispensarNotif(id) {
+  NOTIFICACOES = NOTIFICACOES.filter(n=>n.id!==id);
+  renderNotificacoes();
+}
+function marcarTodasLidas() {
+  NOTIFICACOES.forEach(n=>n.lida=true);
+  renderNotificacoes();
+  showToast('Todas as notificações marcadas como lidas.');
+}
+function limparLidas() {
+  NOTIFICACOES = NOTIFICACOES.filter(n=>!n.lida);
+  renderNotificacoes();
+  showToast('Notificações lidas removidas.');
+}
+function pushNotif(tipo, msg, detalhe) {
+  addNotif(tipo, msg, detalhe, Date.now());
+  atualizarBadgeSidebar();
+}
+
+// Also trigger renderNotificacoes when page-notificacoes becomes visible
+const _origShowPage = showPage;
+showPage = function(id, navEl) {
+  _origShowPage(id, navEl);
+  if(id === 'notificacoes') { gerarNotificacoes(); renderNotificacoes(); }
+};
+
+// ========== BOOT ==========
+iniciarApp();
+
+document.getElementById('search-maq').addEventListener('input', function() {
+  const q = this.value.toLowerCase();
+  document.querySelectorAll('#tbody-maquinas tr').forEach(row => {
+    row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+  });
+});
+
+// ---- Máquinas: status + category filters ----
+(function() {
+  const page = document.getElementById('page-maquinas');
+  const selects = page.querySelectorAll('select');
+  const statusSel = selects[0];
+  const catSel = selects[1];
+  function applyMaqFilters() {
+    const statusVal = statusSel.value;
+    const catVal = catSel.value;
+    const statusKey = {Ativo:'ativo','Em manutenção':'manutencao',Parado:'parado'};
+    document.querySelectorAll('#tbody-maquinas tr').forEach(row => {
+      const text = row.textContent;
+      const badges = row.querySelector('td:nth-child(8)');
+      const catCell = row.querySelector('td:nth-child(3)');
+      let show = true;
+      if(statusVal !== 'Todos os status') {
+        show = show && badges && badges.textContent.includes(statusVal === 'Em manutenção' ? 'Em Manutenção' : statusVal);
+      }
+      if(catVal !== 'Todas categorias') {
+        show = show && catCell && catCell.textContent.trim() === catVal;
+      }
+      row.style.display = show ? '' : 'none';
+    });
+  }
+  statusSel.addEventListener('change', applyMaqFilters);
+  catSel.addEventListener('change', applyMaqFilters);
+})();
+
+// ---- Agendamentos: tipo + status filters ----
+(function() {
+  const page = document.getElementById('page-agendamentos');
+  const selects = page.querySelectorAll('select');
+  const tipoSel = selects[0];
+  const statusSel = selects[1];
+  function applyOSFilters() {
+    const tipoVal = tipoSel.value.toLowerCase();
+    const statusVal = statusSel.value;
+    const statusKey = {'Pendente':'pendente','Em Execução':'exec','Concluído':'concluido','Cancelado':'cancelado'};
+    document.querySelectorAll('#lista-os .os-card').forEach(card => {
+      const text = card.textContent.toLowerCase();
+      let show = true;
+      if(tipoVal !== 'todos os tipos') show = show && text.includes(tipoVal);
+      if(statusVal !== 'Todos os status') {
+        const key = statusKey[statusVal];
+        show = show && key && card.innerHTML.includes('badge-'+key);
+      }
+      card.style.display = show ? '' : 'none';
+    });
+  }
+  tipoSel.addEventListener('change', applyOSFilters);
+  statusSel.addEventListener('change', applyOSFilters);
+})();
+
+// ---- Suprimentos: search + category filter ----
+(function() {
+  const page = document.getElementById('page-suprimentos');
+  const searchIn = page.querySelector('input[type=text]');
+  const catSel = page.querySelector('select');
+  function applySupFilter() {
+    const q = searchIn.value.toLowerCase();
+    const cat = catSel.value;
+    document.querySelectorAll('#tbody-suprimentos tr').forEach(row => {
+      const text = row.textContent.toLowerCase();
+      const catCell = row.querySelector('td:nth-child(3)');
+      let show = text.includes(q);
+      if(cat !== 'Todas categorias') show = show && catCell && catCell.textContent.trim() === cat;
+      row.style.display = show ? '' : 'none';
+    });
+  }
+  searchIn.addEventListener('input', applySupFilter);
+  catSel.addEventListener('change', applySupFilter);
+})();
+
+// ---- Mecânicos: search ----
+(function() {
+  const page = document.getElementById('page-mecanicos');
+  const searchIn = page.querySelector('input[type=text]');
+  searchIn.addEventListener('input', function() {
+    const q = this.value.toLowerCase();
+    document.querySelectorAll('#grid-mecanicos .mec-card').forEach(card => {
+      card.style.display = card.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+  });
+})();
+
+// ---- Movimentação: live preview ----
+document.getElementById('movim-qtd').addEventListener('input', previewMovim);
+document.getElementById('movim-tipo').addEventListener('change', previewMovim);
+</script>
+</body>
+</html>
